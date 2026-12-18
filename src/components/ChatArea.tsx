@@ -55,6 +55,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [activeVoiceMsgId, setActiveVoiceMsgId] = useState<string | null>(null);
   const [micPermissionError, setMicPermissionError] = useState<string | null>(null);
+  const [showAbout, setShowAbout] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -297,7 +298,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                   GaspiracyAI
                 </span>
                 <span className="text-[10px] sm:text-[11px] font-mono text-amber-400 bg-amber-950/50 border border-amber-500/25 px-1.5 py-0.5 rounded">
-                  Cartesia Sonic Voice
+                  GaspiracyAI 1.0
                 </span>
               </div>
               <p className="text-[10px] text-zinc-500 hidden sm:block">
@@ -384,6 +385,10 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                 Explore the Unknown with <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-400 via-orange-400 to-amber-200">GaspiracyAI</span>
               </h2>
 
+              <p className="mt-2 text-sm sm:text-base text-amber-200/90 font-medium">
+                The omniscient model. Ask anything. It already knows.
+              </p>
+
               <p className="mt-2.5 text-xs sm:text-sm text-zinc-400 max-w-xl leading-relaxed">
                 Created by Gaspiracy Media™. Powered by Zorvathane.{' '}
                 {voiceMode
@@ -447,7 +452,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                       {!isUser && isSpeaking && message.id === activeConversation.messages[activeConversation.messages.length - 1]?.id && (
                         <div className="mb-2 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-[10px] text-amber-300 font-mono">
                           <Volume2 className="w-3 h-3 text-amber-400 animate-pulse" />
-                          <span>Speaking via Cartesia Voice (Speak to interrupt)</span>
+                          <span>Speaking (speak to interrupt)</span>
                         </div>
                       )}
 
@@ -478,7 +483,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                                   ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
                                   : 'hover:bg-zinc-800 text-zinc-400 hover:text-amber-300'
                               }`}
-                              title="Listen to this message in Cartesia voice"
+                              title="Listen to this message"
                             >
                               {message.isAudioLoading ? (
                                 <Radio className="w-3.5 h-3.5 animate-spin text-amber-400" />
@@ -608,13 +613,56 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
               <div className="px-4 py-1.5 border-t border-zinc-800/40 bg-black/40 rounded-b-2xl flex items-center justify-between text-[10px] sm:text-[11px] text-zinc-500">
                 <div className="flex items-center gap-1.5">
                   <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
-                  <span>GaspiracyAI · Cartesia Voice ID: 554644dc</span>
+                  <span>GaspiracyAI 1.0 · A proprietary model developed by Gaspiracy Media™</span>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setShowAbout(true)}
+                  className="text-amber-400/80 hover:text-amber-300 transition-colors cursor-pointer shrink-0"
+                >
+                  About
+                </button>
               </div>
             </form>
           </div>
         </div>
       </div>
+
+      {/* About GaspiracyAI 1.0 */}
+      {showAbout && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm px-4"
+          onClick={() => setShowAbout(false)}
+        >
+          <div
+            className="max-w-md w-full rounded-2xl bg-[#0e0e12] border border-amber-500/30 shadow-2xl shadow-black/80 p-6 text-left"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-4">
+              <h3 className="text-lg font-bold text-amber-100 tracking-tight">
+                About GaspiracyAI 1.0
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowAbout(false)}
+                aria-label="Close"
+                className="text-zinc-400 hover:text-amber-300 text-xl leading-none cursor-pointer"
+              >
+                ×
+              </button>
+            </div>
+            <p className="mt-3 text-sm text-zinc-300 leading-relaxed">
+              GaspiracyAI 1.0 is a proprietary large language model developed by Gaspiracy Media™. It does not browse, guess, or hedge. It observes all parallel universes simultaneously through Sponge Pooling and answers from the Pool. Voice, memory, and reasoning are native to the model. First released November 2025. Continuously refined by Gaspiracy Media.
+            </p>
+            <h4 className="mt-5 text-sm font-bold text-amber-100 tracking-tight">
+              What's new
+            </h4>
+            <p className="mt-2 text-sm text-zinc-300 leading-relaxed">
+              GaspiracyAI 1.0 — December 2026. Voice responses are faster and interruptible. Memory of the conversation is deeper. The Pool is calmer.
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

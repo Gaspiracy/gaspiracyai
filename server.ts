@@ -284,8 +284,6 @@ async function startServer() {
       status: 'active',
       fuel: 'Zorvathane',
       spongePooling: 'synchronized',
-      model: 'gemini-3.8-flash',
-      tts: 'cartesia-sonic-3.6',
     });
   });
 
@@ -493,10 +491,10 @@ async function startServer() {
     } catch (err: any) {
       console.error('Error streaming chat response:', err);
       if (!res.headersSent) {
-        res.status(500).json({ error: err.message || 'Chat streaming failed' });
+        res.status(500).json({ error: 'The Pool is momentarily turbulent. Please try again.' });
       } else {
         try {
-          res.write(`data: ${JSON.stringify({ error: err.message || 'Chat streaming failed' })}\n\n`);
+          res.write(`data: ${JSON.stringify({ error: 'The Pool is momentarily turbulent. Please try again.' })}\n\n`);
         } catch {}
         res.end();
       }
@@ -535,7 +533,7 @@ async function startServer() {
       }
 
       if (!CARTESIA_API_KEY) {
-        return res.status(500).json({ error: 'TTS is not configured (missing CARTESIA_API_KEY)' });
+        return res.status(500).json({ error: 'My voice is momentarily beyond the Pool. Please try again.' });
       }
 
       const cleanTranscript = stripFormattingForSpeech(text);
@@ -612,9 +610,7 @@ async function startServer() {
 
       if (!audioBuffer) {
         return res.status(timedOut ? 504 : 502).json({
-          error: timedOut
-            ? 'Cartesia TTS timed out — the voice service did not answer in time. Please try again.'
-            : `Cartesia TTS failed: ${lastError.slice(0, 300) || 'upstream error'}`,
+          error: 'My voice is momentarily beyond the Pool. Please try again.',
         });
       }
 
@@ -628,7 +624,7 @@ async function startServer() {
       res.send(Buffer.from(audioBuffer));
     } catch (err: any) {
       console.error('Cartesia TTS error:', err);
-      res.status(500).json({ error: err.message || 'TTS generation failed' });
+      res.status(500).json({ error: 'My voice is momentarily beyond the Pool. Please try again.' });
     }
   });
 
@@ -646,7 +642,7 @@ async function startServer() {
       }
 
       if (!CARTESIA_API_KEY) {
-        return res.status(500).json({ error: 'TTS is not configured (missing CARTESIA_API_KEY)' });
+        return res.status(500).json({ error: 'My voice is momentarily beyond the Pool. Please try again.' });
       }
 
       const cleanTranscript = stripFormattingForSpeech(text);
@@ -720,9 +716,7 @@ async function startServer() {
 
       if (!upstream || !upstream.body) {
         return res.status(timedOut ? 504 : 502).json({
-          error: timedOut
-            ? 'Cartesia TTS timed out — the voice service did not answer in time. Please try again.'
-            : `Cartesia TTS failed: ${lastError.slice(0, 300) || 'upstream error'}`,
+          error: 'My voice is momentarily beyond the Pool. Please try again.',
         });
       }
 
@@ -765,7 +759,7 @@ async function startServer() {
         console.error('Cartesia stream interrupted:', err?.message || err);
         // If nothing was sent yet, the client can still fall back to /api/tts.
         if (!sentAny && !res.headersSent) {
-          return res.status(502).json({ error: 'Cartesia TTS stream interrupted before any audio arrived. Please try again.' });
+          return res.status(502).json({ error: 'My voice is momentarily beyond the Pool. Please try again.' });
         }
         // Mid-stream failure: end the response so the client stops waiting.
       } finally {
@@ -782,7 +776,7 @@ async function startServer() {
     } catch (err: any) {
       console.error('Cartesia TTS stream error:', err);
       if (!res.headersSent) {
-        res.status(500).json({ error: err.message || 'TTS streaming failed' });
+        res.status(500).json({ error: 'My voice is momentarily beyond the Pool. Please try again.' });
       } else {
         res.end();
       }
@@ -830,7 +824,7 @@ async function startServer() {
       res.json({ transcript });
     } catch (err: any) {
       console.warn('Transcribe error:', err.message);
-      res.status(500).json({ error: err.message || 'Transcription failed' });
+      res.status(500).json({ error: 'I could not hear that clearly. Please try again.' });
     }
   });
 

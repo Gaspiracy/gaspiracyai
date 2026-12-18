@@ -1,5 +1,5 @@
 /**
- * Audio manager for Cartesia TTS voice playback with real-time waveform analysis
+ * Audio manager for voice playback with real-time waveform analysis
  * for the Gold Pulsating Orb and voice-to-voice turn taking.
  */
 
@@ -71,7 +71,7 @@ class GaspiracyAudioManager {
   }
 
   /**
-   * Fetches TTS audio from the Cartesia proxy and plays it.
+   * Fetches voice audio and plays it.
    * Tries streaming playback first (audio starts when the first chunk
    * arrives) and falls back to the buffered full-file path when streaming
    * is unavailable. Resolves when the audio finishes playing, allowing
@@ -112,7 +112,7 @@ class GaspiracyAudioManager {
 
     if (!response.ok) {
       const err = await response.json().catch(() => ({ error: 'Failed to synthesize speech' }));
-      throw new Error(err.error || `TTS request failed: ${response.status}`);
+      throw new Error(err.error || 'My voice is momentarily beyond the Pool. Please try again.');
     }
 
     const blob = await response.blob();

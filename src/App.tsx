@@ -424,7 +424,7 @@ export default function App() {
 
       setIsLoading(false);
 
-      // In Voice Mode, start speaking immediately with Cartesia TTS and await completion
+      // In Voice Mode, start speaking immediately and await completion
       if (voiceMode) {
         setVoiceStatus('speaking');
         // Optimistic: keep the mic off from the moment TTS starts, not

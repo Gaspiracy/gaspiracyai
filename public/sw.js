@@ -5,8 +5,7 @@
  * and lets repeat visits load the shell from cache.
  *
  * What it NEVER touches:
- *  - /api/* requests (Gemini chat, SSE streaming at /api/chat-stream,
- *    voice/transcription) — these always go straight to the network.
+ *  - /api/* requests — these always go straight to the network.
  *  - Navigations (/, /index.html) — always fresh from the network so a
  *    new deploy is picked up immediately, never a stale app shell.
  *  - Non-GET requests and cross-origin requests.
