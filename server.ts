@@ -491,10 +491,10 @@ async function startServer() {
     } catch (err: any) {
       console.error('Error streaming chat response:', err);
       if (!res.headersSent) {
-        res.status(500).json({ error: 'The Pool is momentarily turbulent. Please try again.' });
+        res.status(500).json({ error: 'Something went wrong. Please try again.' });
       } else {
         try {
-          res.write(`data: ${JSON.stringify({ error: 'The Pool is momentarily turbulent. Please try again.' })}\n\n`);
+          res.write(`data: ${JSON.stringify({ error: 'Something went wrong. Please try again.' })}\n\n`);
         } catch {}
         res.end();
       }
@@ -533,7 +533,7 @@ async function startServer() {
       }
 
       if (!CARTESIA_API_KEY) {
-        return res.status(500).json({ error: 'My voice is momentarily beyond the Pool. Please try again.' });
+        return res.status(500).json({ error: 'Voice is temporarily unavailable. Please try again.' });
       }
 
       const cleanTranscript = stripFormattingForSpeech(text);
@@ -610,7 +610,7 @@ async function startServer() {
 
       if (!audioBuffer) {
         return res.status(timedOut ? 504 : 502).json({
-          error: 'My voice is momentarily beyond the Pool. Please try again.',
+          error: 'Voice is temporarily unavailable. Please try again.',
         });
       }
 
@@ -624,7 +624,7 @@ async function startServer() {
       res.send(Buffer.from(audioBuffer));
     } catch (err: any) {
       console.error('Cartesia TTS error:', err);
-      res.status(500).json({ error: 'My voice is momentarily beyond the Pool. Please try again.' });
+      res.status(500).json({ error: 'Voice is temporarily unavailable. Please try again.' });
     }
   });
 
@@ -642,7 +642,7 @@ async function startServer() {
       }
 
       if (!CARTESIA_API_KEY) {
-        return res.status(500).json({ error: 'My voice is momentarily beyond the Pool. Please try again.' });
+        return res.status(500).json({ error: 'Voice is temporarily unavailable. Please try again.' });
       }
 
       const cleanTranscript = stripFormattingForSpeech(text);
@@ -716,7 +716,7 @@ async function startServer() {
 
       if (!upstream || !upstream.body) {
         return res.status(timedOut ? 504 : 502).json({
-          error: 'My voice is momentarily beyond the Pool. Please try again.',
+          error: 'Voice is temporarily unavailable. Please try again.',
         });
       }
 
@@ -759,7 +759,7 @@ async function startServer() {
         console.error('Cartesia stream interrupted:', err?.message || err);
         // If nothing was sent yet, the client can still fall back to /api/tts.
         if (!sentAny && !res.headersSent) {
-          return res.status(502).json({ error: 'My voice is momentarily beyond the Pool. Please try again.' });
+          return res.status(502).json({ error: 'Voice is temporarily unavailable. Please try again.' });
         }
         // Mid-stream failure: end the response so the client stops waiting.
       } finally {
@@ -776,7 +776,7 @@ async function startServer() {
     } catch (err: any) {
       console.error('Cartesia TTS stream error:', err);
       if (!res.headersSent) {
-        res.status(500).json({ error: 'My voice is momentarily beyond the Pool. Please try again.' });
+        res.status(500).json({ error: 'Voice is temporarily unavailable. Please try again.' });
       } else {
         res.end();
       }
@@ -824,7 +824,7 @@ async function startServer() {
       res.json({ transcript });
     } catch (err: any) {
       console.warn('Transcribe error:', err.message);
-      res.status(500).json({ error: 'I could not hear that clearly. Please try again.' });
+      res.status(500).json({ error: 'Audio could not be processed. Please try again.' });
     }
   });
 

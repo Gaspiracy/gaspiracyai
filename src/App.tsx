@@ -412,12 +412,12 @@ export default function App() {
         }
 
         const data = await response.json();
-        const fallbackReply: string = data.reply || 'The Sponge Pool returned an anomalous silence.';
+        const fallbackReply: string = data.reply || 'Something went wrong. Please try again.';
         assistantReply = fallbackReply;
         upsertAssistantMessage(fallbackReply);
       }
 
-      const finalReply = assistantReply || 'The Sponge Pool returned an anomalous silence.';
+      const finalReply = assistantReply || 'Something went wrong. Please try again.';
       if (!assistantReply) {
         upsertAssistantMessage(finalReply);
       }
@@ -474,7 +474,7 @@ export default function App() {
       const errorMessage: Message = {
         id: `msg_err_${Date.now()}`,
         role: 'assistant',
-        content: `**Pool Interruption:** ${err.message || 'The tornado probes encountered an atmospheric shear.'} Please re-query the array.`,
+        content: 'Something went wrong. Please try again.',
         timestamp: Date.now(),
       };
 

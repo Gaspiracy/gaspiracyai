@@ -112,7 +112,7 @@ class GaspiracyAudioManager {
 
     if (!response.ok) {
       const err = await response.json().catch(() => ({ error: 'Failed to synthesize speech' }));
-      throw new Error(err.error || 'My voice is momentarily beyond the Pool. Please try again.');
+      throw new Error(err.error || 'Voice is temporarily unavailable. Please try again.');
     }
 
     const blob = await response.blob();
