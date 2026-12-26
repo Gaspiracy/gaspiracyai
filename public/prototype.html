@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GaspiracyAI — Voice Prototype</title>
+<link rel="icon" href="/favicon.ico" sizes="any">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;background:#050505;color:#e8dcc0;font-family:system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;padding:24px 16px}
+  h1{font-size:20px;letter-spacing:.25em;color:#d4af37;margin:8px 0 2px;font-weight:600}
+  .sub{font-size:12px;color:#8a7f63;letter-spacing:.15em;margin-bottom:20px}
+  #orb{width:170px;height:170px;border-radius:50%;background:radial-gradient(circle at 35% 32%,#ffe9a8,#e6b93d 38%,#9a6b12 72%,#4a3205);box-shadow:0 0 70px 12px rgba(212,175,55,.35);transition:transform .25s,box-shadow .25s;cursor:pointer;border:none}
+  #orb.listening{transform:scale(1.06);box-shadow:0 0 90px 22px rgba(212,175,55,.55)}
+  #orb.speaking{animation:pulse 1s ease-in-out infinite}
+  @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+  #status{margin:18px 0 6px;font-size:15px;color:#f5d76e;min-height:22px;text-align:center}
+  #latency{font-size:12px;color:#8a7f63;min-height:16px}
+  #log{width:100%;max-width:640px;margin-top:18px;display:flex;flex-direction:column;gap:10px}
+  .msg{padding:10px 14px;border-radius:14px;line-height:1.45;font-size:15px;max-width:88%}
+  .user{align-self:flex-end;background:#2a2416;color:#f0e6cc}
+  .ai{align-self:flex-start;background:#141210;border:1px solid #3a2f14;color:#e8dcc0}
+  #row{display:flex;gap:8px;width:100%;max-width:640px;margin-top:18px}
+  #text{flex:1;padding:12px;border-radius:12px;border:1px solid #3a2f14;background:#111;color:#f0e6cc;font-size:15px}
+  button.act{padding:12px 16px;border-radius:12px;border:1px solid #d4af37;background:#1a1508;color:#f5d76e;font-size:14px;cursor:pointer}
+  #err{color:#ff9c8a;font-size:13px;margin-top:10px;text-align:center;max-width:640px}
+</style>
+</head>
+<body>
+<h1>GASPIRACYAI</h1>
+<div class="sub">VOICE PROTOTYPE — TAP THE ORB AND TALK</div>
+<button id="orb" aria-label="Tap to talk"></button>
+<div id="status">Tap the orb, then speak.</div>
+<div id="latency"></div>
+<div id="log"></div>
+<div id="err"></div>
+<div id="row">
+  <input id="text" placeholder="Or type here" autocomplete="off">
+  <button class="act" id="send">Send</button>
+</div>
+<script>
+const orb=document.getElementById('orb'),statusEl=document.getElementById('status'),
+log=document.getElementById('log'),err=document.getElementById('err'),
+latencyEl=document.getElementById('latency'),textIn=document.getElementById('text');
+const history=[];let listening=false,speaking=false,rec=null,voiceMode=false;
+
+function addMsg(role,text){const d=document.createElement('div');d.className='msg '+(role==='user'?'user':'ai');d.textContent=text;log.appendChild(d);d.scrollIntoView({behavior:'smooth',block:'end'});return d;}
+function setStatus(s){statusEl.textContent=s;}
+
+function pickVoice(){
+  const vs=speechSynthesis.getVoices();
+  return vs.find(v=>/en[-_]US/i.test(v.lang)&&/female|zira|samantha|google us english/i.test(v.name))
+      || vs.find(v=>/^en/i.test(v.lang)) || vs[0] || null;
+}
+let sentenceQueue=[],utterBusy=false;
+function speakSentence(s){
+  return new Promise(resolve=>{
+    const u=new SpeechSynthesisUtterance(s);
+    const v=pickVoice(); if(v)u.voice=v;
+    u.pitch=1.35; u.rate=1.02;
+    u.onend=resolve; u.onerror=resolve;
+    speechSynthesis.speak(u);
+  });
+}
+async function drainSpeech(){
+  if(utterBusy)return; utterBusy=true; speaking=true; orb.classList.add('speaking');
+  while(sentenceQueue.length){ await speakSentence(sentenceQueue.shift()); }
+  utterBusy=false; speaking=false; orb.classList.remove('speaking');
+  if(voiceMode) startListening();
+}
+function queueSpeech(s){ if(s.trim()){sentenceQueue.push(s.trim()); drainSpeech();} }
+
+async function ask(userText){
+  err.textContent='';
+  history.push({role:'user',content:userText});
+  addMsg('user',userText);
+  const aiDiv=addMsg('ai','…');
+  setStatus('She is thinking…');
+  const t0=performance.now(); let firstAt=null,full='',spokenUpTo=0;
+  try{
+    const res=await fetch('/api/chat-stream',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({messages:history.slice(-20)})});
+    if(!res.ok||!res.body) throw new Error('chat request failed ('+res.status+')');
+    const reader=res.body.getReader(),dec=new TextDecoder();let buf='';
+    while(true){
+      const {done,value}=await reader.read(); if(done)break;
+      buf+=dec.decode(value,{stream:true});
+      let i;
+      while((i=buf.indexOf('\n\n'))>=0){
+        const chunk=buf.slice(0,i); buf=buf.slice(i+2);
+        for(const line of chunk.split('\n')){
+          if(!line.startsWith('data:'))continue;
+          try{
+            const obj=JSON.parse(line.slice(5).trim());
+            if(obj.delta){
+              if(firstAt===null){firstAt=performance.now();
+                latencyEl.textContent='First words in '+((firstAt-t0)/1000).toFixed(1)+'s';}
+              full+=obj.delta; aiDiv.textContent=full;
+              // Speak each completed sentence as soon as it lands.
+              const rest=full.slice(spokenUpTo);
+              const m=rest.match(/^[\s\S]*?[.!?…]["')\]]?\s/);
+              if(m){queueSpeech(m[0]); spokenUpTo+=m[0].length;}
+            }
+          }catch(e){}
+        }
+      }
+    }
+    const tail=full.slice(spokenUpTo); if(tail.trim())queueSpeech(tail);
+    if(!full.trim()){aiDiv.textContent='(no reply came back)';}
+    history.push({role:'assistant',content:full});
+    setStatus(voiceMode?'Your turn — speak when the orb glows.':'Tap the orb, then speak.');
+  }catch(e){
+    aiDiv.textContent='Something failed: '+e.message;
+    setStatus('Tap the orb to try again.');
+    if(voiceMode) setTimeout(startListening,800);
+  }
+}
+
+function startListening(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){err.textContent='This browser has no speech recognition. Chrome on Android or Chromebook works.';return;}
+  if(listening||speaking)return;
+  rec=new SR(); rec.lang='en-US'; rec.interimResults=true; rec.continuous=false;
+  let finalText='';
+  rec.onstart=()=>{listening=true;orb.classList.add('listening');setStatus('Listening… speak now.');};
+  rec.onresult=e=>{
+    let interim='';
+    for(const r of e.results){ if(r.isFinal)finalText+=r[0].transcript; else interim+=r[0].transcript; }
+    if(interim)setStatus('Hearing: '+interim);
+  };
+  rec.onerror=e=>{
+    listening=false;orb.classList.remove('listening');
+    if(e.error==='not-allowed'||e.error==='service-not-allowed'){
+      err.textContent='Microphone blocked for this site. Tap the lock/tune icon in the address bar and allow microphone, then tap the orb.';
+      voiceMode=false; setStatus('Mic blocked — see note below.');
+    }else if(e.error==='no-speech'){
+      setStatus('Did not hear anything. Tap the orb and speak.');
+      if(voiceMode)setTimeout(startListening,600);
+    }else{
+      err.textContent='Mic error: '+e.error;
+    }
+  };
+  rec.onend=()=>{
+    listening=false;orb.classList.remove('listening');
+    const t=finalText.trim();
+    if(t) ask(t);
+    else if(voiceMode&&!speaking) setTimeout(startListening,600);
+  };
+  try{rec.start();}catch(e){err.textContent='Could not start mic: '+e.message;}
+}
+
+orb.addEventListener('click',()=>{
+  // Unlock speech inside the tap so Chrome allows her voice later.
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(''); speechSynthesis.speak(u);
+  if(listening){voiceMode=false;rec&&rec.stop();setStatus('Stopped. Tap the orb to talk.');return;}
+  voiceMode=true; err.textContent='';
+  startListening();
+});
+document.getElementById('send').addEventListener('click',()=>{
+  const t=textIn.value.trim(); if(!t)return; textIn.value='';
+  speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(''); speechSynthesis.speak(u);
+  ask(t);
+});
+textIn.addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('send').click();});
+if('speechSynthesis' in window) speechSynthesis.getVoices();
+</script>
+</body>
+</html>
