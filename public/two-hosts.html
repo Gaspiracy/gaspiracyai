@@ -45,7 +45,12 @@
   <input id="text" placeholder="Or type here, guest" autocomplete="off">
   <button class="act" id="send">Send</button>
   <button class="act" id="stop" title="Stop the hosts talking">Stop</button>
-  <button class="act" id="record" title="Record the call (your mic + the hosts)">● Record</button>
+  <select id="recMode" title="What to record" style="background:#1a1608;color:#e8c766;border:1px solid #6b5a2a;border-radius:8px;padding:8px">
+    <option value="both">Record: both</option>
+    <option value="hosts">Record: hosts only</option>
+    <option value="mic">Record: mic only</option>
+  </select>
+  <button class="act" id="record" title="Record the call">● Record</button>
 </div>
 <div id="recLink" style="text-align:center"></div>
 
@@ -223,7 +228,8 @@ let recCtx=null, recDest=null, mediaRec=null, recChunks=[], recStream=null;
 function playBlob(blob){return new Promise((resolve,reject)=>{
   const url=URL.createObjectURL(blob); const a=new Audio(url); currentAudio=a;
   if(recCtx&&recDest){ try{ const src=recCtx.createMediaElementSource(a);
-    src.connect(recCtx.destination); src.connect(recDest); }catch(e){} }
+    src.connect(recCtx.destination);
+    if($('recMode').value!=='mic') src.connect(recDest); }catch(e){} }
   a.onended=()=>{URL.revokeObjectURL(url);resolve();};
   a.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('Audio playback failed'));};
   a.play().catch(reject);
@@ -304,12 +310,14 @@ $('record').addEventListener('click',async()=>{
     recCtx=recCtx||new (window.AudioContext||window.webkitAudioContext)();
     await recCtx.resume();
     recDest=recCtx.createMediaStreamDestination();
-    recStream=await navigator.mediaDevices.getUserMedia({audio:true});
-    recCtx.createMediaStreamSource(recStream).connect(recDest);
+    if($('recMode').value!=='hosts'){
+      recStream=await navigator.mediaDevices.getUserMedia({audio:true});
+      recCtx.createMediaStreamSource(recStream).connect(recDest);
+    }
     recChunks=[]; mediaRec=new MediaRecorder(recDest.stream);
     mediaRec.ondataavailable=e=>{ if(e.data.size) recChunks.push(e.data); };
     mediaRec.onstop=()=>{
-      recStream.getTracks().forEach(t=>t.stop());
+      if(recStream) recStream.getTracks().forEach(t=>t.stop());
       const blob=new Blob(recChunks,{type:mediaRec.mimeType||'audio/webm'});
       const url=URL.createObjectURL(blob);
       const name='two-hosts-call-'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')+'.webm';
@@ -317,7 +325,7 @@ $('record').addEventListener('click',async()=>{
       btn.textContent='● Record'; setStatus('Recording saved. Tap the download link below.');
     };
     mediaRec.start(); btn.textContent='■ Stop rec';
-    setStatus('Recording… your mic plus the hosts. Tap Stop rec to finish.');
+    setStatus('Recording ('+$('recMode').value+')… Tap Stop rec to finish.');
   }catch(e){ err.textContent='Recording failed: '+e.message; }
 });
 $('send').addEventListener('click',()=>{ const t=textIn.value.trim(); if(t){ textIn.value=''; ask(t);} });
