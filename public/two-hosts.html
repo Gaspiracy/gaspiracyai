@@ -282,9 +282,20 @@ function startListening(){
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!SR){ lastRecError='no SpeechRecognition in this browser'; diag(); err.textContent='This browser has no speech recognition. Type below instead, the hosts will still reply and speak. Chrome has it.'; voiceMode=false; return; }
   if(listening||speaking) return;
-  rec=new SR(); rec.lang='en-CA'; rec.interimResults=false; rec.maxAlternatives=1;
-  rec.onresult=e=>{ const t=e.results[0][0].transcript.trim(); if(t) ask(t); };
-  rec.onend=()=>{ listening=false; orb.classList.remove('listening'); };
+  rec=new SR(); rec.lang='en-CA'; rec.interimResults=true; rec.continuous=true; rec.maxAlternatives=1;
+  let heard='', silenceTimer=null, sent=false;
+  const finish=window.finishListening=()=>{ if(sent) return; sent=true; clearTimeout(silenceTimer);
+    try{ rec.stop(); }catch(e){}
+    listening=false; orb.classList.remove('listening');
+    const t=heard.trim(); if(t) ask(t); else setStatus('Heard nothing. Tap the orb and talk.'); };
+  rec.onresult=e=>{ let interim='';
+    for(let i=e.resultIndex;i<e.results.length;i++){
+      if(e.results[i].isFinal) heard+=e.results[i][0].transcript+' ';
+      else interim+=e.results[i][0].transcript; }
+    setStatus('Listening… '+(heard+interim).trim());
+    clearTimeout(silenceTimer); silenceTimer=setTimeout(finish,3500); };
+  rec.onend=()=>{ if(!sent && heard.trim()) finish();
+    else if(!sent){ listening=false; orb.classList.remove('listening'); } };
   rec.onerror=e=>{ listening=false; orb.classList.remove('listening'); lastRecError=e.error; diag();
     if(['not-allowed','service-not-allowed','audio-capture','language-not-supported'].includes(e.error)){
       voiceMode=false;
@@ -292,10 +303,11 @@ function startListening(){
       setStatus('Mic unavailable. Type below, guest.');
     } else if(e.error==='no-speech'){ setStatus('Heard nothing. Tap the orb and talk.'); }
     else { err.textContent='Speech recognition error: '+e.error; } };
-  listening=true; orb.classList.add('listening'); setStatus('Listening, guest…');
+  listening=true; orb.classList.add('listening'); setStatus('Listening, guest… take your time, tap orb when done.');
   try{ rec.start(); }catch(e){}
 }
 orb.addEventListener('click',()=>{
+  if(listening && window.finishListening){ window.finishListening(); return; }
   if(speaking){ stopTalking(); voiceMode=true; setTimeout(startListening,150); return; }
   voiceMode=true; startListening();
 });
