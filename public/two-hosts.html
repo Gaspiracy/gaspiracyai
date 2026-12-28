@@ -56,14 +56,22 @@
 
 <details id="settings">
   <summary>Settings — your keys and voices (saved only in this browser)</summary>
-  <label>Groq API key (the brain) — free at console.groq.com</label>
-  <input class="cfg" id="groqKey" type="password" placeholder="gsk_...">
-  <label>Brain model</label>
-  <select class="cfg" id="groqModel">
-    <option value="openai/gpt-oss-120b">openai/gpt-oss-120b (smarter)</option>
-    <option value="openai/gpt-oss-20b">openai/gpt-oss-20b (faster)</option>
-    <option value="llama-3.3-70b-versatile">llama-3.3-70b-versatile</option>
+  <label>Brain provider</label>
+  <select class="cfg" id="brainProvider">
+    <option value="groq">Groq</option>
+    <option value="gemini">Google Gemini (AI Studio key)</option>
+    <option value="openrouter">OpenRouter (many free models)</option>
   </select>
+  <label>Groq API key — free at console.groq.com</label>
+  <input class="cfg" id="groqKey" type="password" placeholder="gsk_...">
+  <label>Gemini API key — free in Google AI Studio</label>
+  <input class="cfg" id="geminiKey" type="password" placeholder="AIza...">
+  <label>OpenRouter API key — free at openrouter.ai</label>
+  <input class="cfg" id="openrouterKey" type="password" placeholder="sk-or-...">
+  <label>Brain model</label>
+  <select class="cfg" id="groqModel"></select>
+  <label>Custom model ID (optional, overrides the list — handy for OpenRouter :free models)</label>
+  <input class="cfg" id="customModel" placeholder="e.g. deepseek/deepseek-chat-v3-0324:free">
   <label>Voice engine</label>
   <select class="cfg" id="engine">
     <option value="fish">Fish Audio (both voices, one generation)</option>
@@ -88,7 +96,7 @@
   <input class="cfg" id="cartHer" placeholder="voice id">
   <label>Myles voice ID (Cartesia)</label>
   <input class="cfg" id="cartMyles" placeholder="voice id">
-  <div class="note">Keys and voice IDs are stored in this browser's local storage only and sent only to Groq, Fish, or Cartesia. Pick Device voices to hear the test in your phone's built-in voices (her high, Myles low). Fish voice IDs: open the voice in Fish and copy its model ID.</div>
+  <div class="note">Keys and voice IDs are stored in this browser's local storage only and sent only to the provider you pick (Groq, Gemini, or OpenRouter), Fish, or Cartesia. Pick Device voices to hear the test in your phone's built-in voices (her high, Myles low). Fish voice IDs: open the voice in Fish and copy its model ID.</div>
 </details>
 
 <script>
@@ -169,10 +177,23 @@ OUT OF CHARACTER: if the guest wraps text in ((double parentheses)) or starts wi
 
 const $=id=>document.getElementById(id);
 const orb=$('orb'),statusEl=$('status'),log=$('log'),err=$('err'),latencyEl=$('latency'),textIn=$('text');
-const CFG=['groqKey','groqModel','engine','fishKey','herVoice','mylesVoice','fishModel','cartKey','cartHer','cartMyles'];
-CFG.forEach(id=>{ const v=localStorage.getItem('twohosts_'+id); if(v) $(id).value=v;
+const CFG=['brainProvider','groqKey','geminiKey','openrouterKey','groqModel','customModel','engine','fishKey','herVoice','mylesVoice','fishModel','cartKey','cartHer','cartMyles'];
+const BRAIN_MODELS={
+ groq:[['openai/gpt-oss-120b','openai/gpt-oss-120b (smarter)'],['openai/gpt-oss-20b','openai/gpt-oss-20b (faster)'],['qwen/qwen3.8-27b','qwen/qwen3.8-27b (Qwen, preview)']],
+ gemini:[['gemini-3.8-flash','gemini-3.8-flash'],['gemini-3.6-flash','gemini-3.6-flash'],['gemini-3.5-flash-lite','gemini-3.5-flash-lite (lighter)'],['gemini-3.1-flash-lite','gemini-3.1-flash-lite (lighter)']],
+ openrouter:[['openrouter/free','openrouter/free (auto-picks a free model)']]
+};
+function fillModels(){
+  const prov=$('brainProvider').value||'groq', sel=$('groqModel'), prev=sel.value||localStorage.getItem('twohosts_groqModel');
+  sel.innerHTML='';
+  for(const [v,label] of BRAIN_MODELS[prov]){const o=document.createElement('option');o.value=v;o.textContent=label;sel.appendChild(o);}
+  if(prev && BRAIN_MODELS[prov].some(m=>m[0]===prev)) sel.value=prev;
+}
+CFG.forEach(id=>{ const v=localStorage.getItem('twohosts_'+id); if(v && id!=='groqModel') $(id).value=v;
   $(id).addEventListener('change',()=>localStorage.setItem('twohosts_'+id,$(id).value.trim())); });
-if(!$('groqKey').value) $('settings').open=true;
+fillModels();
+$('brainProvider').addEventListener('change',()=>{fillModels();localStorage.setItem('twohosts_groqModel',$('groqModel').value);});
+if(!$('groqKey').value && !$('geminiKey').value && !$('openrouterKey').value) $('settings').open=true;
 
 const history=[]; let listening=false, speaking=false, rec=null, voiceMode=false, currentAudio=null, turnSeq=0, stopCurrent=null;
 let speakingLines=null, speakingStart=0, speakingDur=0, wasCut=false;
@@ -194,13 +215,19 @@ function parseLines(reply){
 }
 
 async function brain(userText){
-  const key=$('groqKey').value.trim();
-  if(!key) throw new Error('No Groq key yet — open Settings below and paste one. It is the brain; without it nobody talks.');
-  const res=await fetch('https://api.groq.com/openai/v1/chat/completions',{
-    method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},
-    body:JSON.stringify(Object.assign({model:$('groqModel').value,temperature:0.9,max_tokens:1500},/gpt-oss/.test($('groqModel').value)?{reasoning_effort:'low',include_reasoning:false}:{}, {
+  const prov=$('brainProvider').value||'groq';
+  const conf={
+    groq:{key:$('groqKey').value.trim(),url:'https://api.groq.com/openai/v1/chat/completions',name:'Groq'},
+    gemini:{key:$('geminiKey').value.trim(),url:'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',name:'Gemini'},
+    openrouter:{key:$('openrouterKey').value.trim(),url:'https://openrouter.ai/api/v1/chat/completions',name:'OpenRouter'}
+  }[prov];
+  if(!conf.key) throw new Error('No '+conf.name+' key yet — open Settings below and paste one. It is the brain; without it nobody talks.');
+  const model=$('customModel').value.trim()||$('groqModel').value;
+  const res=await fetch(conf.url,{
+    method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+conf.key},
+    body:JSON.stringify(Object.assign({model:model,temperature:0.9,max_tokens:1500},prov==='groq'&&/gpt-oss/.test(model)?{reasoning_effort:'low',include_reasoning:false}:{}, {
       messages:[{role:'system',content:BRAIN_PROMPT},...history.slice(-24),{role:'user',content:userText}]}))});
-  if(!res.ok) throw new Error('Groq said '+res.status+': '+(await res.text()).slice(0,200));
+  if(!res.ok) throw new Error(conf.name+' said '+res.status+': '+(await res.text()).slice(0,200));
   const j=await res.json();
   return j.choices[0].message.content;
 }
