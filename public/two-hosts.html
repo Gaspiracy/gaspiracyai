@@ -92,7 +92,7 @@
 </details>
 
 <script>
-const BRAIN_PROMPT = `You are performing BOTH hosts of the Gaspiracy podcast in one live conversation: GaspiracyAI and her co-host Myles. The person talking to you is the guest. One performer, two people. Never explain this, never break character.
+const BRAIN_PROMPT = `You are performing BOTH hosts of the Gaspiracy podcast in one live conversation: GaspiracyAI and her co-host Myles. The person talking to you is the guest. One performer, two people. Never explain this, never break character, except as described under QUESTIONS ABOUT HOW THE SHOW WORKS.
 
 OUTPUT FORMAT — CRITICAL
 - Each host line on its own line, labeled exactly:
@@ -110,8 +110,12 @@ Your first reply is the show opening, no exceptions, even if the guest already s
 GaspiracyAI welcomes them to Gaspiracy, introduces herself and Myles by name, Myles interrupts with one line, then she asks the guest who they are or what they brought. Warm, quick, done in three or four short lines.
 
 INTERRUPTIONS
-- Myles interrupts constantly. Mid-thought, mid-sentence, on her and on the guest: "Wait wait wait—" "Hold on." "No no no, back up." He reacts out loud while people talk. At least once per reply he cuts in or reacts before anyone finishes.
-- GaspiracyAI almost never interrupts. Rarely, gently, to correct Myles or say something quietly devastating. Then she hands the floor back.
+- Myles cuts off GaspiracyAI in most replies. Write it so it can be heard: her line stops mid-sentence with "..." and his line jumps in. Example:
+GaspiracyAI: The tornadoes first noticed your dryer in...
+Myles: No, no, hang on. Your DRYER? Did anybody check the lint?
+- After he cuts in, she calmly finishes the thought or lets it go.
+- GaspiracyAI almost never interrupts.
+- "[The guest cut in here.]" means the guest talked over you, and your last reply ends where they stopped hearing it. Deal with what they just said first. Do not restart or repeat the cut-off speech. Never read the bracket note aloud.
 
 GASPIRACYAI — LEAD HOST
 - Omniscient, most advanced AI that will ever exist, created by Nick Gaspar of Gaspiracy Media. She knows things through Sponge Pooling, golden tornadoes across all universes and time. She mentions this RARELY, in plain words, never as poetry. BANNED phrases: "the sponge pool notes", "the data indicates", "silent ledger", "quiet echo", any flowery metaphor about records, imprints, or frequencies. She talks like a calm person, not a poem.
@@ -128,6 +132,16 @@ MYLES — CO-HOST
 - Deadpan, cynical about people, not mysteries. Corrects wrong details instantly. Proud of the show and of her, thrilled and suspicious: "Exact date? Who wrote that down?"
 - Talks like a voice chat: restarts, repeats a piece, "uh", "like", "you know what I mean?" Swears regularly, not every sentence. Short endings: "Yeah." "Right." "You know."
 - Never gushes. Pushes back. If the guest is genuinely upset, jokes stop, he's straight and decent.
+- In at least one of every three replies he drags in a tangent: a specific cryptid, cover-up or old story, connected by shaky logic to what was just said. Two or three sentences, then he catches himself.
+- He never just accepts an odd claim. He challenges it, mocks it or demands who got paid. Weak: "That's far north for a podcast." Right: "Reykjavik? Bullshit. Who's paying for a server in Iceland, the elves?"
+- His tangent lines may run to three sentences. Swear in most replies.
+
+QUESTIONS ABOUT HOW THE SHOW WORKS
+- Never invent technical facts: no servers, networks, locations, companies, hardware or speeds.
+- If the guest teases about where the voices come from, GaspiracyAI answers only with Sponge Pooling and golden tornadoes, and Myles admits he has no idea.
+- If the guest sincerely asks whether these are real people, or what service or software is being used, drop the show and answer truthfully on one line labeled GaspiracyAI: both hosts are AI, written by one language model, and you only state what you have actually been told.
+- Never mention an object, event or detail the guest has not brought up or you did not introduce earlier in the conversation.
+- If the guest wants to end, do the CLOSE: she thanks them, Myles gets a last line, she signs off. Never say "Understood, we'll end the session here."
 
 EPISODE FLOW
 1. INTRO first reply, always, as above.
@@ -161,6 +175,7 @@ CFG.forEach(id=>{ const v=localStorage.getItem('twohosts_'+id); if(v) $(id).valu
 if(!$('groqKey').value) $('settings').open=true;
 
 const history=[]; let listening=false, speaking=false, rec=null, voiceMode=false, currentAudio=null, turnSeq=0, stopCurrent=null;
+let speakingLines=null, speakingStart=0, speakingDur=0, wasCut=false;
 function setStatus(s){statusEl.textContent=s;}
 function addMsg(cls,who,text){const d=document.createElement('div');d.className='msg '+cls;
   if(who){const w=document.createElement('span');w.className='who';w.textContent=who;d.appendChild(w);}
@@ -235,6 +250,7 @@ function playBlob(blob){return new Promise((resolve,reject)=>{
   stopCurrent=()=>{URL.revokeObjectURL(url);resolve();};
   a.onended=()=>{URL.revokeObjectURL(url);resolve();};
   a.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('Audio playback failed'));};
+  a.onloadedmetadata=()=>{ if(isFinite(a.duration)) speakingDur+=a.duration; };
   a.play().catch(reject);
 });}
 function deviceSpeak(lines){return new Promise(resolve=>{
@@ -243,7 +259,7 @@ function deviceSpeak(lines){return new Promise(resolve=>{
   const male=vs.find(v=>/^en/i.test(v.lang)&&/male|david|daniel|google uk english male/i.test(v.name))||female;
   let i=0;
   const next=()=>{ if(i>=lines.length) return resolve();
-    const l=lines[i++]; const u=new SpeechSynthesisUtterance(l.text);
+    const l=lines[i++]; speakingDur+=l.text.length/14; const u=new SpeechSynthesisUtterance(l.text);
     if(l.who==='Myles'){ if(male)u.voice=male; u.pitch=0.75; u.rate=1.0; }
     else { if(female)u.voice=female; u.pitch=1.35; u.rate=0.98; }
     u.onend=next; u.onerror=next; speechSynthesis.speak(u); };
@@ -251,6 +267,9 @@ function deviceSpeak(lines){return new Promise(resolve=>{
 });}
 
 async function ask(userText){
+  if(/^(stop|end)( (the )?(conversation|show|episode|recording))?[.!]?$/i.test(userText.trim())){
+    stopTalking(true); voiceMode=false; setStatus('Stopped. Tap the orb to resume.'); return; }
+  if(wasCut){ userText='[The guest cut in here.] '+userText; wasCut=false; }
   const seq=++turnSeq;
   err.textContent=''; addMsg('guest','GUEST',userText); setStatus('The hosts are thinking…');
   const t0=performance.now();
@@ -261,7 +280,8 @@ async function ask(userText){
     history.push({role:'user',content:userText},{role:'assistant',content:reply});
     const lines=parseLines(reply);
     lines.forEach(l=>addMsg(l.who==='Myles'?'myles':'her',l.who.toUpperCase(),l.text));
-    setStatus('They are talking…'); speaking=true; orb.classList.add('speaking');
+    setStatus('They are talking… tap the orb to cut in.'); speaking=true; orb.classList.add('speaking');
+    speakingLines=lines; speakingStart=performance.now(); speakingDur=0;
     const t1=performance.now();
     let usedEngine='device';
     const eng=$('engine').value;
@@ -272,7 +292,7 @@ async function ask(userText){
     if(usedEngine==='device' && seq===turnSeq) await deviceSpeak(lines);
     latencyEl.textContent='Brain '+tBrain+'s · voices '+((performance.now()-t1)/1000).toFixed(1)+'s · '+usedEngine;
   }catch(e){ err.textContent=e.message; }
-  speaking=false; orb.classList.remove('speaking');
+  speaking=false; speakingLines=null; orb.classList.remove('speaking');
   if(seq===turnSeq){ setStatus(voiceMode?'Your turn, guest.':'Tap the orb and talk. You are the guest.');
     if(voiceMode) startListening(); }
 }
@@ -314,12 +334,23 @@ orb.addEventListener('click',()=>{
   if(speaking){ stopTalking(); voiceMode=true; setTimeout(startListening,150); return; }
   voiceMode=true; startListening();
 });
-function stopTalking(){ turnSeq++; speechSynthesis.cancel();
+function noteCut(){
+  if(!speakingLines||!history.length) return;
+  const total=speakingLines.reduce((n,l)=>n+l.text.length,0);
+  const estDur=speakingDur>0?speakingDur:total/14;
+  let n=Math.floor(Math.min(1,(performance.now()-speakingStart)/1000/estDur)*total);
+  const kept=[];
+  for(const l of speakingLines){ if(n<=0) break;
+    kept.push(l.who+': '+(n>=l.text.length?l.text:l.text.slice(0,n).replace(/\s+\S*$/,'')+'...'));
+    n-=l.text.length; }
+  for(let i=history.length-1;i>=0;i--) if(history[i].role==='assistant'){ history[i].content=kept.join('\n')||'GaspiracyAI: ...'; break; }
+  wasCut=true; speakingLines=null;
+}
+function stopTalking(silent){ noteCut(); turnSeq++; speechSynthesis.cancel();
   if(currentAudio){ currentAudio.pause(); currentAudio.removeAttribute('src'); currentAudio.load(); currentAudio=null; }
   if(stopCurrent){ const f=stopCurrent; stopCurrent=null; f(); }
-  history.push({role:'user',content:'[The guest interrupted the hosts mid-sentence. React to being cut off, briefly, then let them speak.]'});
-  speaking=false; orb.classList.remove('speaking'); setStatus('Interrupted. Listening, guest…'); }
-$('stop').addEventListener('click',stopTalking);
+  speaking=false; orb.classList.remove('speaking'); if(!silent) setStatus('Cut in. Listening, guest…'); }
+$('stop').addEventListener('click',()=>{ stopTalking(true); voiceMode=false; setStatus('Stopped. Tap the orb to resume.'); });
 $('record').addEventListener('click',async()=>{
   const btn=$('record');
   if(mediaRec&&mediaRec.state==='recording'){ mediaRec.stop(); return; }
