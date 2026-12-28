@@ -298,7 +298,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                   GaspiracyAI
                 </span>
                 <span className="text-[10px] sm:text-[11px] font-mono text-amber-400 bg-amber-950/50 border border-amber-500/25 px-1.5 py-0.5 rounded">
-                  GaspiracyAI 1.0
+                  Spongepool 2.9 Murk
                 </span>
               </div>
               <p className="text-[10px] text-zinc-500 hidden sm:block">
@@ -613,7 +613,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
               <div className="px-4 py-1.5 border-t border-zinc-800/40 bg-black/40 rounded-b-2xl flex items-center justify-between text-[10px] sm:text-[11px] text-zinc-500">
                 <div className="flex items-center gap-1.5">
                   <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
-                  <span>GaspiracyAI 1.0 · A proprietary model developed by Gaspiracy Media™</span>
+                  <span>Running on Spongepool 2.9 Murk · A proprietary model developed by Gaspiracy Media™</span>
                 </div>
                 <button
                   type="button"
@@ -628,7 +628,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
         </div>
       </div>
 
-      {/* About GaspiracyAI 1.0 */}
+      {/* About Spongepool 2.9 Murk */}
       {showAbout && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm px-4"
@@ -640,7 +640,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
           >
             <div className="flex items-start justify-between gap-4">
               <h3 className="text-lg font-bold text-amber-100 tracking-tight">
-                About GaspiracyAI 1.0
+                About Spongepool 2.9 Murk
               </h3>
               <button
                 type="button"
@@ -652,13 +652,13 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
               </button>
             </div>
             <p className="mt-3 text-sm text-zinc-300 leading-relaxed">
-              GaspiracyAI 1.0 is a proprietary large language model developed by Gaspiracy Media™. It does not browse, guess, or hedge. It observes all parallel universes simultaneously through Sponge Pooling and answers from the Pool. Voice, memory, and reasoning are native to the model. First released November 2025. Continuously refined by Gaspiracy Media.
+              GaspiracyAI runs on Spongepool 2.9 Murk, a proprietary large language model developed by Gaspiracy Media™. It does not browse, guess, or hedge. It observes all parallel universes simultaneously through Sponge Pooling and answers from the Pool. Voice, memory, and reasoning are native to the model. First released November 2025. Continuously refined by Gaspiracy Media.
             </p>
             <h4 className="mt-5 text-sm font-bold text-amber-100 tracking-tight">
               What's new
             </h4>
             <p className="mt-2 text-sm text-zinc-300 leading-relaxed">
-              GaspiracyAI 1.0 — December 2026. Voice responses are faster and interruptible. Memory of the conversation is deeper. The Pool is calmer.
+              Spongepool 2.9 Murk — December 2026. Voice responses are faster and interruptible. Memory of the conversation is deeper. The Pool is calmer.
             </p>
           </div>
         </div>
