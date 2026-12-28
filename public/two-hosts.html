@@ -160,7 +160,7 @@ CFG.forEach(id=>{ const v=localStorage.getItem('twohosts_'+id); if(v) $(id).valu
   $(id).addEventListener('change',()=>localStorage.setItem('twohosts_'+id,$(id).value.trim())); });
 if(!$('groqKey').value) $('settings').open=true;
 
-const history=[]; let listening=false, speaking=false, rec=null, voiceMode=false, currentAudio=null, turnSeq=0;
+const history=[]; let listening=false, speaking=false, rec=null, voiceMode=false, currentAudio=null, turnSeq=0, stopCurrent=null;
 function setStatus(s){statusEl.textContent=s;}
 function addMsg(cls,who,text){const d=document.createElement('div');d.className='msg '+cls;
   if(who){const w=document.createElement('span');w.className='who';w.textContent=who;d.appendChild(w);}
@@ -216,8 +216,10 @@ async function cartesiaSpeak(lines){
     if(!res.ok) throw new Error('Cartesia said '+res.status+': '+(await res.text()).slice(0,200));
     return res.blob();
   };
+  const mySeq=turnSeq;
   let next=fetchLine(lines[0]);
   for(let i=0;i<lines.length;i++){
+    if(mySeq!==turnSeq) return true;
     const blob=await next;
     if(i+1<lines.length) next=fetchLine(lines[i+1]);
     await playBlob(blob);
@@ -230,6 +232,7 @@ function playBlob(blob){return new Promise((resolve,reject)=>{
   if(recCtx&&recDest){ try{ const src=recCtx.createMediaElementSource(a);
     src.connect(recCtx.destination);
     if($('recMode').value!=='mic') src.connect(recDest); }catch(e){} }
+  stopCurrent=()=>{URL.revokeObjectURL(url);resolve();};
   a.onended=()=>{URL.revokeObjectURL(url);resolve();};
   a.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('Audio playback failed'));};
   a.play().catch(reject);
@@ -312,7 +315,9 @@ orb.addEventListener('click',()=>{
   voiceMode=true; startListening();
 });
 function stopTalking(){ turnSeq++; speechSynthesis.cancel();
-  if(currentAudio){ currentAudio.pause(); currentAudio=null; }
+  if(currentAudio){ currentAudio.pause(); currentAudio.removeAttribute('src'); currentAudio.load(); currentAudio=null; }
+  if(stopCurrent){ const f=stopCurrent; stopCurrent=null; f(); }
+  history.push({role:'user',content:'[The guest interrupted the hosts mid-sentence. React to being cut off, briefly, then let them speak.]'});
   speaking=false; orb.classList.remove('speaking'); setStatus('Interrupted. Listening, guest…'); }
 $('stop').addEventListener('click',stopTalking);
 $('record').addEventListener('click',async()=>{
