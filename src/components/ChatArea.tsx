@@ -652,8 +652,25 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
               </button>
             </div>
             <p className="mt-3 text-sm text-zinc-300 leading-relaxed">
-              GaspiracyAI runs on Spongepool 2.9 Murk, a proprietary large language model developed by Gaspiracy Media™. It does not browse, guess, or hedge. It observes all parallel universes simultaneously through Sponge Pooling and answers from the Pool. Voice, memory, and reasoning are native to the model. First released November 2025. Continuously refined by Gaspiracy Media.
+              GaspiracyAI runs on Spongepool 2.9 Murk, a proprietary large language model developed by Gaspiracy Media™. It does not browse, guess, or hedge. It observes all parallel universes simultaneously through Sponge Pooling and answers from the Pool. Voice, memory, and reasoning are native to the model. Continuously refined by Gaspiracy Media.
             </p>
+            <h4 className="mt-5 text-sm font-bold text-amber-100 tracking-tight">
+              Model timeline
+            </h4>
+            <ul className="mt-2 space-y-1.5 text-sm text-zinc-300 leading-relaxed">
+              <li className="flex items-baseline justify-between gap-4">
+                <span>GaspiracyAI 1.0</span>
+                <span className="text-zinc-500">November 2025</span>
+              </li>
+              <li className="flex items-baseline justify-between gap-4">
+                <span>GaspiracyAI 2.0</span>
+                <span className="text-zinc-500">February 2026</span>
+              </li>
+              <li className="flex items-baseline justify-between gap-4">
+                <span className="text-amber-200">Spongepool 2.9 Murk</span>
+                <span className="text-zinc-500">December 2026</span>
+              </li>
+            </ul>
             <h4 className="mt-5 text-sm font-bold text-amber-100 tracking-tight">
               What's new
             </h4>
