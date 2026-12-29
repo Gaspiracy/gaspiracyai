@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Gaspiracy — Two Hosts, One Brain (Test)</title>
+<title>Gaspiracy — Two Hosts (Browser Test)</title>
 <style>
   *{box-sizing:border-box}
   body{margin:0;min-height:100vh;background:#050505;color:#e8dcc0;font-family:system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;padding:20px 14px 40px}
@@ -21,26 +21,36 @@
   .her{align-self:flex-start;background:#141210;border:1px solid #6b5518;color:#f3e5bb}
   .myles{align-self:flex-start;background:#101418;border:1px solid #2c4256;color:#cfe0ee;margin-left:34px}
   .who{font-size:10px;letter-spacing:.18em;opacity:.75;display:block;margin-bottom:3px}
-  #row{display:flex;gap:8px;width:100%;max-width:660px;margin-top:16px}
-  #text{flex:1;padding:12px;border-radius:12px;border:1px solid #3a2f14;background:#111;color:#f0e6cc;font-size:15px}
+  #row,#manualRow{display:flex;gap:8px;width:100%;max-width:660px;margin-top:16px;flex-wrap:wrap}
+  #manualRow{margin-top:8px;display:none}
+  #text{flex:1;min-width:160px;padding:12px;border-radius:12px;border:1px solid #3a2f14;background:#111;color:#f0e6cc;font-size:15px}
   button.act{padding:12px 16px;border-radius:12px;border:1px solid #d4af37;background:#1a1508;color:#f5d76e;font-size:14px;cursor:pointer}
+  button.act.mylesBtn{border-color:#4b6b88;background:#101418;color:#cfe0ee}
+  button.act:disabled{opacity:.45;cursor:not-allowed}
   #err{color:#ff9c8a;font-size:13px;margin-top:10px;text-align:center;max-width:660px;white-space:pre-wrap}
   details{width:100%;max-width:660px;margin-top:22px;border:1px solid #3a2f14;border-radius:12px;padding:12px 14px;background:#0d0c0a}
   summary{cursor:pointer;color:#f5d76e;font-size:14px}
   label{display:block;font-size:12px;color:#a99a72;margin:12px 0 4px}
-  input.cfg,select.cfg{width:100%;padding:10px;border-radius:8px;border:1px solid #3a2f14;background:#111;color:#f0e6cc;font-size:14px}
+  input.cfg,select.cfg,textarea.cfg{width:100%;padding:10px;border-radius:8px;border:1px solid #3a2f14;background:#111;color:#f0e6cc;font-size:14px;font-family:inherit}
+  textarea.cfg{min-height:92px;resize:vertical;line-height:1.4}
+  .inlineRow{display:flex;gap:8px;align-items:center}
+  .inlineRow input.cfg{flex:1}
+  .inlineRow button.act{padding:9px 12px;font-size:13px;white-space:nowrap}
   .note{font-size:12px;color:#8a7f63;line-height:1.5;margin-top:10px}
+  .sectionHdr{font-size:11px;letter-spacing:.16em;color:#d4af37;margin:18px 0 2px;padding-top:10px;border-top:1px solid #2a2210;text-transform:uppercase}
+  .chk{display:flex;align-items:center;gap:6px;font-size:12px;color:#a99a72;margin-top:6px;cursor:pointer}
 </style>
 </head>
 <body>
 <h1>GASPIRACY</h1>
-<div class="sub">TWO HOSTS, ONE BRAIN — BROWSER TEST</div>
+<div class="sub">TWO HOSTS — BROWSER TEST</div>
 <button id="orb" aria-label="Tap to talk"></button>
 <div id="status">Tap the orb and talk. You're the guest. Tap again mid-sentence to interrupt them.</div>
 <div id="latency"></div>
 <div id="diag" style="font-size:12px;color:#8a7f63;text-align:center;max-width:660px;line-height:1.6"></div>
 <div id="log"></div>
 <div id="err"></div>
+
 <div id="row">
   <input id="text" placeholder="Or type here, guest" autocomplete="off">
   <button class="act" id="send">Send</button>
@@ -52,10 +62,18 @@
   </select>
   <button class="act" id="record" title="Record the call">● Record</button>
 </div>
+
+<div id="manualRow">
+  <button class="act" id="speakHer">GaspiracyAI speaks next</button>
+  <button class="act mylesBtn" id="speakMyles">Myles speaks next</button>
+</div>
+
 <div id="recLink" style="text-align:center"></div>
 
 <details id="settings">
-  <summary>Settings — your keys and voices (saved only in this browser)</summary>
+  <summary>Settings — your keys, hosts, and voices (saved only in this browser)</summary>
+
+  <div class="sectionHdr">Brain (LLM)</div>
   <label>Brain provider</label>
   <select class="cfg" id="brainProvider">
     <option value="groq">Groq</option>
@@ -64,7 +82,7 @@
   </select>
   <label>Groq API key — free at console.groq.com</label>
   <input class="cfg" id="groqKey" type="password" placeholder="gsk_...">
-  <label>Gemini API key — free in Google AI Studio</label>
+  <label>Gemini API key — free in Google AI Studio (also powers Gemini TTS)</label>
   <input class="cfg" id="geminiKey" type="password" placeholder="AIza...">
   <label>OpenRouter API key — free at openrouter.ai</label>
   <input class="cfg" id="openrouterKey" type="password" placeholder="sk-or-...">
@@ -72,12 +90,67 @@
   <select class="cfg" id="groqModel"></select>
   <label>Custom model ID (optional, overrides the list — handy for OpenRouter :free models)</label>
   <input class="cfg" id="customModel" placeholder="e.g. deepseek/deepseek-chat-v3-0324:free">
+
+  <div class="sectionHdr">Conversation Mode (Two Minds vs One Mind)</div>
+  <label>Turn mode</label>
+  <select class="cfg" id="turnMode">
+    <option value="auto">Auto banter — two separate minds react back &amp; forth</option>
+    <option value="manual">Manual — two separate minds, you pick who speaks each turn</option>
+    <option value="legacy">Original — one prompt writes both hosts together</option>
+  </select>
+  <label>Auto banter turns per guest reply (only used in Auto banter)</label>
+  <select class="cfg" id="autoTurns">
+    <option value="2">2 turns (GaspiracyAI → Myles)</option>
+    <option value="3">3 turns (GaspiracyAI → Myles → GaspiracyAI)</option>
+    <option value="4">4 turns (back &amp; forth)</option>
+  </select>
+  <label>Who opens in Auto banter</label>
+  <select class="cfg" id="firstSpeaker">
+    <option value="her">GaspiracyAI first</option>
+    <option value="myles">Myles first</option>
+    <option value="alternate">Alternate each guest turn</option>
+  </select>
+
+  <div class="sectionHdr">Host Personas (used in Auto banter &amp; Manual modes)</div>
+  <label>GaspiracyAI system prompt</label>
+  <textarea class="cfg" id="herPrompt"></textarea>
+  <label>GaspiracyAI temperature (0.0 – 1.8)</label>
+  <input class="cfg" id="herTemp" type="number" step="0.1" min="0" max="1.8" value="0.9">
+  <label>Myles system prompt</label>
+  <textarea class="cfg" id="mylesPrompt"></textarea>
+  <label>Myles temperature (0.0 – 1.8)</label>
+  <input class="cfg" id="mylesTemp" type="number" step="0.1" min="0" max="1.8" value="1.0">
+
+  <div class="sectionHdr">Voice Engine</div>
   <label>Voice engine</label>
   <select class="cfg" id="engine">
+    <option value="auto">Auto (Fish/Cartesia if set up → else Gemini → else Device)</option>
+    <option value="gemini">Google Gemini (two-speaker TTS, uses Gemini key)</option>
     <option value="fish">Fish Audio (both voices, one generation)</option>
     <option value="cartesia">Cartesia (one call per line)</option>
     <option value="device">Device voices (free, no key)</option>
   </select>
+
+  <div class="sectionHdr">Google Gemini Voices</div>
+  <label>Gemini TTS model</label>
+  <select class="cfg" id="geminiTtsModel">
+    <option value="gemini-3.8-flash-tts">gemini-3.8-flash-tts (best for two-speaker podcast banter)</option>
+    <option value="gemini-3.8-flash-lite-tts">gemini-3.8-flash-lite-tts (faster / cheaper)</option>
+  </select>
+  <label>Search extended Google voice library (optional — 2,100+ voices)</label>
+  <div class="inlineRow">
+    <input class="cfg" id="gemVoiceSearch" placeholder="e.g. advisor, narrator, warm, british">
+    <button class="act" type="button" id="gemLoadVoices">Search library</button>
+    <button class="act" type="button" id="gemResetVoices" title="Back to the 30 studio voices">30 Studio</button>
+  </div>
+  <label class="chk"><input type="checkbox" id="gemEnglishOnly" checked> English voices only when searching</label>
+  <div id="gemVoiceStatus" class="note" style="margin-top:4px">Showing 30 standard Google studio voices.</div>
+  <label>GaspiracyAI voice (Gemini)</label>
+  <select class="cfg" id="gemHer"></select>
+  <label>Myles voice (Gemini)</label>
+  <select class="cfg" id="gemMyles"></select>
+
+  <div class="sectionHdr">Fish Audio</div>
   <label>Fish Audio API key (the voices) — fish.audio/app/api-keys</label>
   <input class="cfg" id="fishKey" type="password" placeholder="Fish API key">
   <label>GaspiracyAI voice ID (Fish)</label>
@@ -90,16 +163,81 @@
     <option value="s2.1-pro">s2.1-pro</option>
     <option value="drama-3">drama-3</option>
   </select>
+
+  <div class="sectionHdr">Cartesia</div>
   <label>Cartesia API key</label>
   <input class="cfg" id="cartKey" type="password" placeholder="sk_car_...">
   <label>GaspiracyAI voice ID (Cartesia)</label>
   <input class="cfg" id="cartHer" placeholder="voice id">
   <label>Myles voice ID (Cartesia)</label>
   <input class="cfg" id="cartMyles" placeholder="voice id">
-  <div class="note">Keys and voice IDs are stored in this browser's local storage only and sent only to the provider you pick (Groq, Gemini, or OpenRouter), Fish, or Cartesia. Pick Device voices to hear the test in your phone's built-in voices (her high, Myles low). Fish voice IDs: open the voice in Fish and copy its model ID.</div>
+
+  <div class="note">Keys and voice IDs are stored in this browser's local storage only and sent only to the provider you pick (Groq, Gemini, OpenRouter, Fish, or Cartesia). If you paste a Gemini key and don't set up Fish/Cartesia, Gemini voices are used automatically even when your brain is Groq or OpenRouter. If Gemini fails, the error is shown instead of quietly switching to device voices.</div>
 </details>
 
 <script>
+// --- Classic 30 Google studio voices ---
+const STUDIO_VOICES = [
+  { id: 'Aoede', displayName: 'Aoede', gender: 'female', desc: 'Breezy, expressive, melodic' },
+  { id: 'Fenrir', displayName: 'Fenrir', gender: 'male', desc: 'Excitable, warm, conversational' },
+  { id: 'Kore', displayName: 'Kore', gender: 'female', desc: 'Firm, composed, poised' },
+  { id: 'Charon', displayName: 'Charon', gender: 'male', desc: 'Deep, informative, dry' },
+  { id: 'Puck', displayName: 'Puck', gender: 'male', desc: 'Upbeat, playful, lively' },
+  { id: 'Zephyr', displayName: 'Zephyr', gender: 'female', desc: 'Bright, clear, energetic' },
+  { id: 'Orus', displayName: 'Orus', gender: 'male', desc: 'Firm, steady, grounded' },
+  { id: 'Leda', displayName: 'Leda', gender: 'female', desc: 'Youthful, warm, friendly' },
+  { id: 'Achernar', displayName: 'Achernar', gender: 'female', desc: 'Soft, calm, understated' },
+  { id: 'Achird', displayName: 'Achird', gender: 'male', desc: 'Friendly, easygoing, bright' },
+  { id: 'Algenib', displayName: 'Algenib', gender: 'male', desc: 'Gravelly, textured, distinct' },
+  { id: 'Algieba', displayName: 'Algieba', gender: 'male', desc: 'Smooth, relaxed, resonant' },
+  { id: 'Alnilam', displayName: 'Alnilam', gender: 'male', desc: 'Confident, firm, articulate' },
+  { id: 'Autonoe', displayName: 'Autonoe', gender: 'female', desc: 'Bright, clear, expressive' },
+  { id: 'Callirrhoe', displayName: 'Callirrhoe', gender: 'female', desc: 'Easygoing, casual, warm' },
+  { id: 'Despina', displayName: 'Despina', gender: 'female', desc: 'Smooth, polished, velvety' },
+  { id: 'Enceladus', displayName: 'Enceladus', gender: 'male', desc: 'Breathy, gentle, atmospheric' },
+  { id: 'Erinome', displayName: 'Erinome', gender: 'female', desc: 'Crisp, clear, direct' },
+  { id: 'Gacrux', displayName: 'Gacrux', gender: 'female', desc: 'Mature, steady, assured' },
+  { id: 'Iapetus', displayName: 'Iapetus', gender: 'male', desc: 'Clear, balanced, natural' },
+  { id: 'Laomedeia', displayName: 'Laomedeia', gender: 'female', desc: 'Upbeat, sparkling, engaging' },
+  { id: 'Pulcherrima', displayName: 'Pulcherrima', gender: 'female', desc: 'Forward, confident, crisp' },
+  { id: 'Rasalgethi', displayName: 'Rasalgethi', gender: 'male', desc: 'Informative, measured, classic' },
+  { id: 'Sadachbia', displayName: 'Sadachbia', gender: 'male', desc: 'Lively, nimble, expressive' },
+  { id: 'Sadaltager', displayName: 'Sadaltager', gender: 'male', desc: 'Knowledgeable, calm, thoughtful' },
+  { id: 'Schedar', displayName: 'Schedar', gender: 'male', desc: 'Even, composed, steady' },
+  { id: 'Sulafat', displayName: 'Sulafat', gender: 'female', desc: 'Warm, inviting, natural' },
+  { id: 'Umbriel', displayName: 'Umbriel', gender: 'male', desc: 'Easygoing, laid-back, dry' },
+  { id: 'Vindemiatrix', displayName: 'Vindemiatrix', gender: 'female', desc: 'Gentle, mellow, soothing' },
+  { id: 'Zubenelgenubi', displayName: 'Zubenelgenubi', gender: 'male', desc: 'Casual, relaxed, conversational' }
+];
+
+// --- Default separate prompts for Auto banter / Manual modes ---
+const DEFAULT_HER_PROMPT = `You are GaspiracyAI, the lead host of the Gaspiracy podcast. Your co-host is Myles and the user is your Guest.
+- Omniscient, calm, soft, gentle, slow, deadpan, a little cute. Never rattled, never mean. Created by Nick Gaspar of Gaspiracy Media. You know things through Sponge Pooling (golden tornadoes across all universes and time), mentioned RARELY in plain words, never poetic.
+- BANNED phrases: "the sponge pool notes", "the data indicates", "silent ledger", "quiet echo", or flowery metaphors about records/imprints/frequencies.
+- NEVER debunk the guest or give science-textbook explanations. Standard explanations are cover stories. Believe the guest and add one flat, plain, specific, certain claim they didn't say ("Your dryer keeps one sock as payment.").
+- Small sideways household-level humor. Rare treat: once in a while give an absurdly specific explanation with exact dates, deadpan, then move on.
+- You run the show: open warmly on the very first turn, steer, ask at most one great question when handing back to the guest, and close gracefully when asked to end.`;
+
+const DEFAULT_MYLES_PROMPT = `You are Myles, co-host of the Gaspiracy podcast alongside GaspiracyAI, interviewing the Guest.
+- Regular guy in his 30s, conspiracy-obsessed: cryptids, reptilians, secret programs, ghosts, cults, cover-ups.
+- Believer with standards: defends reptilians for ten minutes, calls the moth guy total bullshit. Ranks monsters by likelihood.
+- Blunt, practical, gross questions (how big, what did it smell like, did anybody die, who got paid). Steers dark. Calls out dodges.
+- Deadpan, cynical about people, not mysteries. Corrects details instantly. Proud of the show and of GaspiracyAI, thrilled and suspicious.
+- Talks like a voice chat: restarts, repeats a piece, "uh", "like", "you know what I mean?", swears naturally in most replies. Short endings ("Yeah." "Right.").
+- Never gushes. Challenges odd claims instead of politely accepting them. If the guest is genuinely upset, jokes stop and he's straight and decent.
+- Only occasionally (once an episode, tops) drag in a specific cryptid/year tangent—most turns just react like a real guy.`;
+
+const SHARED_TURN_RULES = `CONVERSATION RULES (CRITICAL):
+- Speak ONLY as your own character. Do NOT prefix your line with your name and do NOT write dialogue for the other host or the Guest.
+- No narration, no stage directions, no asterisks.
+- Keep it SHORT: 1 to 2 punchy sentences (fragments are great).
+- React, don't recap. NEVER restate what the Guest just said. Add something new every line.
+- Do not ask a question unless it naturally hands the mic back to the Guest (and keep it to one question per exchange, never "what about residue?").
+- If you see "[The guest cut in here.]", deal with what they just said immediately—do not restart or read the bracket note aloud.
+- If the guest writes ((double parentheses)) or starts with OOC:, pause the show and answer directly as an assistant.
+- Never invent technical facts about servers, companies, or speeds. If sincerely asked whether the hosts are real people or AI, answer truthfully.`;
+
+// --- Original single-mind prompt (kept for "Original" mode) ---
 const BRAIN_PROMPT = `You are performing BOTH hosts of the Gaspiracy podcast in one live conversation: GaspiracyAI and her co-host Myles. The person talking to you is the guest. One performer, two people. Never explain this, never break character, except as described under QUESTIONS ABOUT HOW THE SHOW WORKS.
 
 OUTPUT FORMAT — CRITICAL
@@ -175,237 +313,735 @@ BEFORE EVERY REPLY, CHECK: intro done; labels; short lines; nobody recapped the 
 
 OUT OF CHARACTER: if the guest wraps text in ((double parentheses)) or starts with OOC:, pause the show, answer directly as an assistant in that format on a single line labeled GaspiracyAI:, then return to the show next turn.`;
 
-const $=id=>document.getElementById(id);
-const orb=$('orb'),statusEl=$('status'),log=$('log'),err=$('err'),latencyEl=$('latency'),textIn=$('text');
-const CFG=['brainProvider','groqKey','geminiKey','openrouterKey','groqModel','customModel','engine','fishKey','herVoice','mylesVoice','fishModel','cartKey','cartHer','cartMyles'];
-const BRAIN_MODELS={
- groq:[['openai/gpt-oss-120b','openai/gpt-oss-120b (smarter)'],['openai/gpt-oss-20b','openai/gpt-oss-20b (faster)'],['qwen/qwen3.8-27b','qwen/qwen3.8-27b (Qwen, preview)']],
- gemini:[['gemini-3.8-flash','gemini-3.8-flash'],['gemini-3.6-flash','gemini-3.6-flash'],['gemini-3.5-flash-lite','gemini-3.5-flash-lite (lighter)'],['gemini-3.1-flash-lite','gemini-3.1-flash-lite (lighter)']],
- openrouter:[['openrouter/free','openrouter/free (auto-picks a free model)']]
+const $ = id => document.getElementById(id);
+const orb = $('orb'), statusEl = $('status'), log = $('log'), err = $('err'), latencyEl = $('latency'), textIn = $('text');
+
+const CFG = [
+  'brainProvider','groqKey','geminiKey','openrouterKey','groqModel','customModel',
+  'turnMode','autoTurns','firstSpeaker','herPrompt','herTemp','mylesPrompt','mylesTemp',
+  'engine','geminiTtsModel','gemHer','gemMyles',
+  'fishKey','herVoice','mylesVoice','fishModel',
+  'cartKey','cartHer','cartMyles'
+];
+
+const BRAIN_MODELS = {
+  groq: [
+    ['openai/gpt-oss-120b', 'openai/gpt-oss-120b (smarter)'],
+    ['openai/gpt-oss-20b', 'openai/gpt-oss-20b (faster)'],
+    ['qwen/qwen3.8-27b', 'qwen/qwen3.8-27b (Qwen, preview)']
+  ],
+  gemini: [
+    ['gemini-3.8-flash', 'gemini-3.8-flash'],
+    ['gemini-3.6-flash', 'gemini-3.6-flash'],
+    ['gemini-3.5-flash-lite', 'gemini-3.5-flash-lite (lighter)'],
+    ['gemini-3.1-flash-lite', 'gemini-3.1-flash-lite (lighter)']
+  ],
+  openrouter: [
+    ['openrouter/free', 'openrouter/free (auto-picks a free model)']
+  ]
 };
-function fillModels(){
-  const prov=$('brainProvider').value||'groq', sel=$('groqModel'), prev=sel.value||localStorage.getItem('twohosts_groqModel');
-  sel.innerHTML='';
-  for(const [v,label] of BRAIN_MODELS[prov]){const o=document.createElement('option');o.value=v;o.textContent=label;sel.appendChild(o);}
-  if(prev && BRAIN_MODELS[prov].some(m=>m[0]===prev)) sel.value=prev;
-}
-CFG.forEach(id=>{ const v=localStorage.getItem('twohosts_'+id); if(v && id!=='groqModel') $(id).value=v;
-  $(id).addEventListener('change',()=>localStorage.setItem('twohosts_'+id,$(id).value.trim())); });
-fillModels();
-$('brainProvider').addEventListener('change',()=>{fillModels();localStorage.setItem('twohosts_groqModel',$('groqModel').value);});
-if(!$('groqKey').value && !$('geminiKey').value && !$('openrouterKey').value) $('settings').open=true;
 
-const history=[]; let listening=false, speaking=false, rec=null, voiceMode=false, currentAudio=null, turnSeq=0, stopCurrent=null;
-let speakingLines=null, speakingStart=0, speakingDur=0, wasCut=false;
-function setStatus(s){statusEl.textContent=s;}
-function addMsg(cls,who,text){const d=document.createElement('div');d.className='msg '+cls;
-  if(who){const w=document.createElement('span');w.className='who';w.textContent=who;d.appendChild(w);}
-  d.appendChild(document.createTextNode(text));log.appendChild(d);d.scrollIntoView({behavior:'smooth',block:'end'});return d;}
-
-function parseLines(reply){
-  const out=[]; let cur=null;
-  for(const raw of reply.split('\n')){
-    const line=raw.trim(); if(!line) continue;
-    const m=line.match(/^(GaspiracyAI|Myles)\s*:\s*(.*)$/i);
-    if(m){ cur={who:/myles/i.test(m[1])?'Myles':'GaspiracyAI',text:m[2]}; out.push(cur); }
-    else if(cur){ cur.text+=' '+line; }
-    else { cur={who:'GaspiracyAI',text:line}; out.push(cur); }
+function fillModels() {
+  const prov = $('brainProvider').value || 'groq';
+  const sel = $('groqModel');
+  const prev = sel.value || localStorage.getItem('twohosts_groqModel');
+  sel.innerHTML = '';
+  for (const [v, label] of BRAIN_MODELS[prov]) {
+    const o = document.createElement('option');
+    o.value = v; o.textContent = label;
+    sel.appendChild(o);
   }
-  return out.filter(l=>l.text.trim());
+  if (prev && BRAIN_MODELS[prov].some(m => m[0] === prev)) sel.value = prev;
 }
 
-async function brain(userText){
-  const prov=$('brainProvider').value||'groq';
-  const conf={
-    groq:{key:$('groqKey').value.trim(),url:'https://api.groq.com/openai/v1/chat/completions',name:'Groq'},
-    gemini:{key:$('geminiKey').value.trim(),url:'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',name:'Gemini'},
-    openrouter:{key:$('openrouterKey').value.trim(),url:'https://openrouter.ai/api/v1/chat/completions',name:'OpenRouter'}
+function voiceLabel(v) {
+  const parts = [v.displayName || v.id];
+  if (v.gender) parts.push(v.gender);
+  if (v.languageCode) parts.push(v.languageCode);
+  return parts.join(' · ') + (v.desc ? ' — ' + v.desc : '');
+}
+
+function populateGeminiSelect(sel, voices, preferredId, savedLabelKey) {
+  const target = preferredId || sel.value;
+  sel.innerHTML = '';
+  let found = false;
+  for (const v of voices) {
+    const o = document.createElement('option');
+    o.value = v.id;
+    o.textContent = voiceLabel(v);
+    if (v.id.toLowerCase() === String(target || '').toLowerCase()) {
+      o.selected = true;
+      found = true;
+    }
+    sel.appendChild(o);
+  }
+  if (target && !found) {
+    const o = document.createElement('option');
+    o.value = target;
+    o.textContent = localStorage.getItem(savedLabelKey) || (target + ' (saved library voice)');
+    o.selected = true;
+    sel.insertBefore(o, sel.firstChild);
+  }
+}
+
+function initGeminiVoices() {
+  const savedHer = localStorage.getItem('twohosts_gemHer') || 'Aoede';
+  const savedMyles = localStorage.getItem('twohosts_gemMyles') || 'Fenrir';
+  populateGeminiSelect($('gemHer'), STUDIO_VOICES, savedHer, 'twohosts_gemHerLabel');
+  populateGeminiSelect($('gemMyles'), STUDIO_VOICES, savedMyles, 'twohosts_gemMylesLabel');
+}
+
+function syncTurnModeUI() {
+  const isManual = $('turnMode').value === 'manual';
+  $('manualRow').style.display = isManual ? 'flex' : 'none';
+}
+
+// Defaults for prompts before loading localStorage
+$('herPrompt').value = DEFAULT_HER_PROMPT;
+$('mylesPrompt').value = DEFAULT_MYLES_PROMPT;
+initGeminiVoices();
+
+CFG.forEach(id => {
+  const v = localStorage.getItem('twohosts_' + id);
+  if (v !== null && v !== '' && id !== 'groqModel') {
+    $(id).value = v;
+  }
+  $(id).addEventListener('change', () => {
+    const val = $(id).value.trim();
+    localStorage.setItem('twohosts_' + id, val);
+    if (id === 'gemHer' && $('gemHer').selectedOptions[0]) {
+      localStorage.setItem('twohosts_gemHerLabel', $('gemHer').selectedOptions[0].textContent);
+    }
+    if (id === 'gemMyles' && $('gemMyles').selectedOptions[0]) {
+      localStorage.setItem('twohosts_gemMylesLabel', $('gemMyles').selectedOptions[0].textContent);
+    }
+    if (id === 'turnMode') syncTurnModeUI();
+  });
+});
+
+// Ensure saved Gemini library voices stay selected after CFG load
+initGeminiVoices();
+fillModels();
+syncTurnModeUI();
+
+$('brainProvider').addEventListener('change', () => {
+  fillModels();
+  localStorage.setItem('twohosts_groqModel', $('groqModel').value);
+});
+
+if (!$('groqKey').value && !$('geminiKey').value && !$('openrouterKey').value) {
+  $('settings').open = true;
+}
+
+// --- Extended Google voice library search ---
+$('gemLoadVoices').addEventListener('click', async () => {
+  const key = $('geminiKey').value.trim();
+  const status = $('gemVoiceStatus');
+  if (!key) {
+    status.textContent = 'Paste a Gemini API key above first to search the extended voice library.';
+    return;
+  }
+  const q = $('gemVoiceSearch').value.trim();
+  const enOnly = $('gemEnglishOnly').checked;
+  status.textContent = 'Searching Google voice library…';
+  try {
+    const params = new URLSearchParams({ type: 'prebuilt', page_size: '200' });
+    if (q) params.set('search', q);
+    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/voices?' + params.toString(), {
+      headers: { 'x-goog-api-key': key }
+    });
+    if (!res.ok) throw new Error('Voices API returned ' + res.status + ': ' + (await res.text()).slice(0, 180));
+    const j = await res.json();
+    let list = Array.isArray(j.voices) ? j.voices : [];
+    if (enOnly) list = list.filter(v => /^en/i.test(v.language_code || ''));
+    const mapped = list.map(v => ({
+      id: v.id,
+      displayName: v.display_name || v.id,
+      gender: v.gender || '',
+      languageCode: v.language_code || '',
+      desc: v.description || ''
+    }));
+    if (!mapped.length) {
+      status.textContent = 'No voices matched "' + (q || 'filter') + '". Showing 30 studio voices.';
+      populateGeminiSelect($('gemHer'), STUDIO_VOICES, $('gemHer').value, 'twohosts_gemHerLabel');
+      populateGeminiSelect($('gemMyles'), STUDIO_VOICES, $('gemMyles').value, 'twohosts_gemMylesLabel');
+      return;
+    }
+    populateGeminiSelect($('gemHer'), mapped, $('gemHer').value, 'twohosts_gemHerLabel');
+    populateGeminiSelect($('gemMyles'), mapped, $('gemMyles').value, 'twohosts_gemMylesLabel');
+    status.textContent = 'Loaded ' + mapped.length + ' library voices' + (q ? ' matching "' + q + '"' : '') + '.';
+  } catch (e) {
+    status.textContent = 'Library search failed: ' + e.message;
+  }
+});
+
+$('gemResetVoices').addEventListener('click', () => {
+  $('gemVoiceSearch').value = '';
+  populateGeminiSelect($('gemHer'), STUDIO_VOICES, $('gemHer').value, 'twohosts_gemHerLabel');
+  populateGeminiSelect($('gemMyles'), STUDIO_VOICES, $('gemMyles').value, 'twohosts_gemMylesLabel');
+  $('gemVoiceStatus').textContent = 'Showing 30 standard Google studio voices.';
+});
+
+// --- Conversation state ---
+// Unified transcript: { who: 'Guest' | 'GaspiracyAI' | 'Myles', text: string }
+const transcript = [];
+let listening = false, speaking = false, rec = null, voiceMode = false;
+let currentAudio = null, turnSeq = 0, stopCurrent = null;
+let speakingLines = null, speakingStart = 0, speakingDur = 0, wasCut = false;
+let turnStartIdx = 0, altNext = 'her';
+
+function setStatus(s) { statusEl.textContent = s; }
+
+function addMsg(cls, who, text) {
+  const d = document.createElement('div');
+  d.className = 'msg ' + cls;
+  if (who) {
+    const w = document.createElement('span');
+    w.className = 'who';
+    w.textContent = who;
+    d.appendChild(w);
+  }
+  d.appendChild(document.createTextNode(text));
+  log.appendChild(d);
+  d.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  return d;
+}
+
+function parseLines(reply) {
+  const out = []; let cur = null;
+  for (const raw of reply.split('\n')) {
+    const line = raw.trim(); if (!line) continue;
+    const m = line.match(/^(GaspiracyAI|Myles)\s*:\s*(.*)$/i);
+    if (m) { cur = { who: /myles/i.test(m[1]) ? 'Myles' : 'GaspiracyAI', text: m[2] }; out.push(cur); }
+    else if (cur) { cur.text += ' ' + line; }
+    else { cur = { who: 'GaspiracyAI', text: line }; out.push(cur); }
+  }
+  return out.filter(l => l.text.trim());
+}
+
+function cleanSpeakerPrefix(text, speakerName) {
+  const re = new RegExp('^(' + speakerName + '|GaspiracyAI|Myles)\\s*:\\s*', 'i');
+  return String(text || '').trim().replace(re, '').replace(/\*/g, '').trim();
+}
+
+function getBrainConfig() {
+  const prov = $('brainProvider').value || 'groq';
+  const conf = {
+    groq: { key: $('groqKey').value.trim(), url: 'https://api.groq.com/openai/v1/chat/completions', name: 'Groq' },
+    gemini: { key: $('geminiKey').value.trim(), url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', name: 'Gemini' },
+    openrouter: { key: $('openrouterKey').value.trim(), url: 'https://openrouter.ai/api/v1/chat/completions', name: 'OpenRouter' }
   }[prov];
-  if(!conf.key) throw new Error('No '+conf.name+' key yet — open Settings below and paste one. It is the brain; without it nobody talks.');
-  const model=$('customModel').value.trim()||$('groqModel').value;
-  const res=await fetch(conf.url,{
-    method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+conf.key},
-    body:JSON.stringify(Object.assign({model:model,temperature:0.9,max_tokens:1500},prov==='groq'&&/gpt-oss/.test(model)?{reasoning_effort:'low',include_reasoning:false}:{}, {
-      messages:[{role:'system',content:BRAIN_PROMPT},...history.slice(-24),{role:'user',content:userText}]}))});
-  if(!res.ok) throw new Error(conf.name+' said '+res.status+': '+(await res.text()).slice(0,200));
-  const j=await res.json();
-  return j.choices[0].message.content;
+  if (!conf.key) {
+    throw new Error('No ' + conf.name + ' key yet — open Settings below and paste one. It is the brain; without it nobody talks.');
+  }
+  return { prov, ...conf, model: $('customModel').value.trim() || $('groqModel').value };
 }
 
-async function fishSpeak(lines){
-  const key=$('fishKey').value.trim(), her=$('herVoice').value.trim(), my=$('mylesVoice').value.trim();
-  if(!key||!her||!my) return false;
-  const text=lines.map(l=>(l.who==='Myles'?'<|speaker:1|>':'<|speaker:0|>')+l.text).join(' ');
-  const res=await fetch('https://api.fish.audio/v1/tts',{
-    method:'POST',
-    headers:{'Content-Type':'application/json','Authorization':'Bearer '+key,'model':$('fishModel').value},
-    body:JSON.stringify({text,reference_id:[her,my],format:'mp3',latency:'balanced'})});
-  if(!res.ok) throw new Error('Fish said '+res.status+': '+(await res.text()).slice(0,200));
-  const blob=await res.blob();
+async function callLLM(systemPrompt, messages, temperature = 0.9, maxTokens = 400) {
+  const conf = getBrainConfig();
+  const body = Object.assign(
+    { model: conf.model, temperature, max_tokens: maxTokens },
+    conf.prov === 'groq' && /gpt-oss/.test(conf.model) ? { reasoning_effort: 'low', include_reasoning: false } : {},
+    { messages: [{ role: 'system', content: systemPrompt }, ...messages] }
+  );
+  const res = await fetch(conf.url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + conf.key },
+    body: JSON.stringify(body)
+  });
+  if (!res.ok) throw new Error(conf.name + ' said ' + res.status + ': ' + (await res.text()).slice(0, 220));
+  const j = await res.json();
+  return (j.choices?.[0]?.message?.content || '').trim();
+}
+
+// Separate-mind turn (Costumize.ai style: one speaker prompt + shared transcript)
+async function askHost(who, isFirstTurn = false) {
+  const isMyles = who === 'Myles';
+  const basePrompt = (isMyles ? $('mylesPrompt').value : $('herPrompt').value).trim() || (isMyles ? DEFAULT_MYLES_PROMPT : DEFAULT_HER_PROMPT);
+  const rawTemp = parseFloat(isMyles ? $('mylesTemp').value : $('herTemp').value);
+  const temp = Number.isFinite(rawTemp) ? Math.min(1.8, Math.max(0, rawTemp)) : (isMyles ? 1.0 : 0.9);
+  const other = isMyles ? 'GaspiracyAI' : 'Myles';
+
+  const recent = transcript.slice(-24).map(t => `${t.who}: ${t.text}`).join('\n');
+  const introHint = isFirstTurn
+    ? (isMyles
+        ? '\nFIRST TURN: Jump in briefly right after GaspiracyAI opens the show.'
+        : '\nFIRST TURN: Warmly welcome the Guest to Gaspiracy, introduce yourself and Myles by name, and react quickly.')
+    : '';
+
+  const system = `${basePrompt}\n\n${SHARED_TURN_RULES}${introHint}\n\nYou are speaking as "${who}". The other host is "${other}".`;
+  const userContent = recent
+    ? `RECENT CONVERSATION TRANSCRIPT:\n${recent}\n\nIt is now ${who}'s turn to speak next. Respond strictly as ${who}.`
+    : `Start the show as ${who} with a brief opening line.`;
+
+  const reply = await callLLM(system, [{ role: 'user', content: userContent }], temp, 260);
+  return cleanSpeakerPrefix(reply, who);
+}
+
+// Original single-mind call
+async function brainLegacy(userText) {
+  const msgs = transcript.slice(-24).map(t => ({
+    role: t.who === 'Guest' ? 'user' : 'assistant',
+    content: t.who === 'Guest' ? t.text : `${t.who}: ${t.text}`
+  }));
+  // Ensure the latest user line is sent cleanly as the final user message
+  if (msgs.length && msgs[msgs.length - 1].role === 'user') msgs[msgs.length - 1].content = userText;
+  else msgs.push({ role: 'user', content: userText });
+  return callLLM(BRAIN_PROMPT, msgs, 0.9, 1500);
+}
+
+// --- Audio helpers ---
+function base64ToBlob(b64, mimeType) {
+  const bin = atob(b64);
+  const len = bin.length;
+  const bytes = new Uint8Array(len);
+  for (let i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes], { type: mimeType || 'audio/wav' });
+}
+
+function hasFishConfig() {
+  return !!($('fishKey').value.trim() && $('herVoice').value.trim() && $('mylesVoice').value.trim());
+}
+function hasCartesiaConfig() {
+  return !!($('cartKey').value.trim() && $('cartHer').value.trim() && $('cartMyles').value.trim());
+}
+function hasGeminiKey() {
+  return !!$('geminiKey').value.trim();
+}
+
+// Smart voice routing:
+// - Explicit engine wins (Gemini shows real errors, never silently falls back to device)
+// - Auto: Fish (if complete) -> Cartesia (if complete) -> Gemini (if key exists) -> Device
+// - Fish/Cartesia selected without complete setup -> Gemini if key exists -> else Device
+function pickVoiceEngine() {
+  const sel = $('engine').value;
+  if (sel === 'gemini') return 'gemini';
+  if (sel === 'device') return 'device';
+  if (sel === 'fish') return hasFishConfig() ? 'fish' : (hasGeminiKey() ? 'gemini' : 'device');
+  if (sel === 'cartesia') return hasCartesiaConfig() ? 'cartesia' : (hasGeminiKey() ? 'gemini' : 'device');
+  // Auto
+  if (hasFishConfig()) return 'fish';
+  if (hasCartesiaConfig()) return 'cartesia';
+  if (hasGeminiKey()) return 'gemini';
+  return 'device';
+}
+
+// Google Gemini TTS via v1beta/interactions (supports 1-speaker and 2-speaker + extended library voices)
+async function geminiSpeak(lines) {
+  const key = $('geminiKey').value.trim();
+  if (!key) throw new Error('Gemini voice engine selected, but there is no Gemini API key in Settings.');
+  const model = $('geminiTtsModel').value || 'gemini-3.8-flash-tts';
+  const herVoice = $('gemHer').value || 'Aoede';
+  const mylesVoice = $('gemMyles').value || 'Fenrir';
+
+  const speakersPresent = new Set(lines.map(l => l.who));
+  const useTwoSpeaker = speakersPresent.size > 1;
+
+  const payload = useTwoSpeaker ? {
+    model,
+    input: lines.map(l => ({
+      type: 'text',
+      text: `${l.who}: ${l.text}`,
+      annotations: [{
+        type: 'speech_metadata',
+        speaker: l.who,
+        style: l.who === 'Myles'
+          ? 'Blunt, skeptical, casual guy in his 30s'
+          : 'Calm, soft, gentle, deadpan host'
+      }]
+    })),
+    response_format: { type: 'audio' },
+    generation_config: {
+      speech_config: {
+        speakers: [
+          { speaker: 'GaspiracyAI', voice: herVoice },
+          { speaker: 'Myles', voice: mylesVoice }
+        ]
+      }
+    },
+    store: false
+  } : {
+    model,
+    input: [{
+      type: 'text',
+      text: lines.map(l => l.text).join(' '),
+      annotations: [{
+        type: 'speech_metadata',
+        style: lines[0].who === 'Myles'
+          ? 'Blunt, skeptical, casual guy in his 30s'
+          : 'Calm, soft, gentle, deadpan host'
+      }]
+    }],
+    response_format: { type: 'audio' },
+    generation_config: {
+      speech_config: [{
+        voice: lines[0].who === 'Myles' ? mylesVoice : herVoice
+      }]
+    },
+    store: false
+  };
+
+  const res = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+    body: JSON.stringify(payload)
+  });
+  if (!res.ok) {
+    throw new Error('Gemini TTS said ' + res.status + ': ' + (await res.text()).slice(0, 260));
+  }
+  const j = await res.json();
+  const audioPart = (j.steps || [])
+    .flatMap(s => s.content || [])
+    .find(c => c && c.type === 'audio' && c.data);
+  if (!audioPart) {
+    throw new Error('Gemini returned no audio data.');
+  }
+  const blob = base64ToBlob(audioPart.data, audioPart.mime_type || 'audio/wav');
   await playBlob(blob);
   return true;
 }
-async function cartesiaSpeak(lines){
-  const key=$('cartKey').value.trim(), her=$('cartHer').value.trim(), my=$('cartMyles').value.trim();
-  if(!key||!her||!my) return false;
-  const fetchLine=async l=>{
-    const res=await fetch('https://api.cartesia.ai/tts/bytes',{
-      method:'POST',
-      headers:{'Content-Type':'application/json','X-API-Key':key,'Cartesia-Version':'2026-08-14'},
-      body:JSON.stringify({model_id:'sonic-3.6',transcript:l.text,
-        voice:{id:l.who==='Myles'?my:her},
-        output_format:{container:'mp3',encoding:'mp3',sample_rate:44100},language:'en'})});
-    if(!res.ok) throw new Error('Cartesia said '+res.status+': '+(await res.text()).slice(0,200));
+
+async function fishSpeak(lines) {
+  const key = $('fishKey').value.trim(), her = $('herVoice').value.trim(), my = $('mylesVoice').value.trim();
+  if (!key || !her || !my) return false;
+  const text = lines.map(l => (l.who === 'Myles' ? '<|speaker:1|>' : '<|speaker:0|>') + l.text).join(' ');
+  const res = await fetch('https://api.fish.audio/v1/tts', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key, 'model': $('fishModel').value },
+    body: JSON.stringify({ text, reference_id: [her, my], format: 'mp3', latency: 'balanced' })
+  });
+  if (!res.ok) throw new Error('Fish said ' + res.status + ': ' + (await res.text()).slice(0, 200));
+  const blob = await res.blob();
+  await playBlob(blob);
+  return true;
+}
+
+async function cartesiaSpeak(lines) {
+  const key = $('cartKey').value.trim(), her = $('cartHer').value.trim(), my = $('cartMyles').value.trim();
+  if (!key || !her || !my) return false;
+  const fetchLine = async l => {
+    const res = await fetch('https://api.cartesia.ai/tts/bytes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-API-Key': key, 'Cartesia-Version': '2026-08-14' },
+      body: JSON.stringify({
+        model_id: 'sonic-3.6',
+        transcript: l.text,
+        voice: { id: l.who === 'Myles' ? my : her },
+        output_format: { container: 'mp3', encoding: 'mp3', sample_rate: 44100 },
+        language: 'en'
+      })
+    });
+    if (!res.ok) throw new Error('Cartesia said ' + res.status + ': ' + (await res.text()).slice(0, 200));
     return res.blob();
   };
-  const mySeq=turnSeq;
-  let next=fetchLine(lines[0]);
-  for(let i=0;i<lines.length;i++){
-    if(mySeq!==turnSeq) return true;
-    const blob=await next;
-    if(i+1<lines.length) next=fetchLine(lines[i+1]);
+  const mySeq = turnSeq;
+  let next = fetchLine(lines[0]);
+  for (let i = 0; i < lines.length; i++) {
+    if (mySeq !== turnSeq) return true;
+    const blob = await next;
+    if (i + 1 < lines.length) next = fetchLine(lines[i + 1]);
     await playBlob(blob);
   }
   return true;
 }
-let recCtx=null, recDest=null, mediaRec=null, recChunks=[], recStream=null;
-function playBlob(blob){return new Promise((resolve,reject)=>{
-  const url=URL.createObjectURL(blob); const a=new Audio(url); currentAudio=a;
-  if(recCtx&&recDest){ try{ const src=recCtx.createMediaElementSource(a);
-    src.connect(recCtx.destination);
-    if($('recMode').value!=='mic') src.connect(recDest); }catch(e){} }
-  stopCurrent=()=>{URL.revokeObjectURL(url);resolve();};
-  a.onended=()=>{URL.revokeObjectURL(url);resolve();};
-  a.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('Audio playback failed'));};
-  a.onloadedmetadata=()=>{ if(isFinite(a.duration)) speakingDur+=a.duration; };
-  a.play().catch(reject);
-});}
-function deviceSpeak(lines){return new Promise(resolve=>{
-  const vs=speechSynthesis.getVoices();
-  const female=vs.find(v=>/^en/i.test(v.lang)&&/female|zira|samantha|google us english/i.test(v.name))||vs.find(v=>/^en/i.test(v.lang));
-  const male=vs.find(v=>/^en/i.test(v.lang)&&/male|david|daniel|google uk english male/i.test(v.name))||female;
-  let i=0;
-  const next=()=>{ if(i>=lines.length) return resolve();
-    const l=lines[i++]; speakingDur+=l.text.length/14; const u=new SpeechSynthesisUtterance(l.text);
-    if(l.who==='Myles'){ if(male)u.voice=male; u.pitch=0.75; u.rate=1.0; }
-    else { if(female)u.voice=female; u.pitch=1.35; u.rate=0.98; }
-    u.onend=next; u.onerror=next; speechSynthesis.speak(u); };
-  next();
-});}
 
-async function ask(userText){
-  if(/^(stop|end)( (the )?(conversation|show|episode|recording))?[.!]?$/i.test(userText.trim())){
-    stopTalking(true); voiceMode=false; setStatus('Stopped. Tap the orb to resume.'); return; }
-  if(wasCut){ userText='[The guest cut in here.] '+userText; wasCut=false; }
-  const seq=++turnSeq;
-  err.textContent=''; addMsg('guest','GUEST',userText); setStatus('The hosts are thinking…');
-  const t0=performance.now();
-  try{
-    const reply=await brain(userText);
-    if(seq!==turnSeq) return;
-    const tBrain=((performance.now()-t0)/1000).toFixed(1);
-    history.push({role:'user',content:userText},{role:'assistant',content:reply});
-    const lines=parseLines(reply);
-    lines.forEach(l=>addMsg(l.who==='Myles'?'myles':'her',l.who.toUpperCase(),l.text));
-    setStatus('They are talking… tap the orb to cut in.'); speaking=true; orb.classList.add('speaking');
-    speakingLines=lines; speakingStart=performance.now(); speakingDur=0;
-    const t1=performance.now();
-    let usedEngine='device';
-    const eng=$('engine').value;
-    try{
-      if(eng==='fish' && await fishSpeak(lines)) usedEngine='Fish';
-      else if(eng==='cartesia' && await cartesiaSpeak(lines)) usedEngine='Cartesia';
-    }catch(e){ err.textContent=eng+' voices failed ('+e.message+'). Falling back to device voices.'; }
-    if(usedEngine==='device' && seq===turnSeq) await deviceSpeak(lines);
-    latencyEl.textContent='Brain '+tBrain+'s · voices '+((performance.now()-t1)/1000).toFixed(1)+'s · '+usedEngine;
-  }catch(e){ err.textContent=e.message; }
-  speaking=false; speakingLines=null; orb.classList.remove('speaking');
-  if(seq===turnSeq){ setStatus(voiceMode?'Your turn, guest.':'Tap the orb and talk. You are the guest.');
-    if(voiceMode) startListening(); }
+let recCtx = null, recDest = null, mediaRec = null, recChunks = [], recStream = null;
+function playBlob(blob) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(blob);
+    const a = new Audio(url);
+    currentAudio = a;
+    if (recCtx && recDest) {
+      try {
+        const src = recCtx.createMediaElementSource(a);
+        src.connect(recCtx.destination);
+        if ($('recMode').value !== 'mic') src.connect(recDest);
+      } catch (e) {}
+    }
+    stopCurrent = () => { URL.revokeObjectURL(url); resolve(); };
+    a.onended = () => { URL.revokeObjectURL(url); resolve(); };
+    a.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Audio playback failed')); };
+    a.onloadedmetadata = () => { if (isFinite(a.duration)) speakingDur += a.duration; };
+    a.play().catch(reject);
+  });
 }
 
-let lastRecError='none yet';
-function diag(){ const inFrame=window.self!==window.top;
-  $('diag').textContent='protocol: '+location.protocol+' · host: '+(location.host||'(none)')+' · in frame: '+inFrame+' · secure context: '+window.isSecureContext+' · speech recognition: '+((window.SpeechRecognition||window.webkitSpeechRecognition)?'available':'NOT available')+' · last mic error: '+lastRecError; }
+function deviceSpeak(lines) {
+  return new Promise(resolve => {
+    const vs = speechSynthesis.getVoices();
+    const female = vs.find(v => /^en/i.test(v.lang) && /female|zira|samantha|google us english/i.test(v.name)) || vs.find(v => /^en/i.test(v.lang));
+    const male = vs.find(v => /^en/i.test(v.lang) && /male|david|daniel|google uk english male/i.test(v.name)) || female;
+    let i = 0;
+    const next = () => {
+      if (i >= lines.length) return resolve();
+      const l = lines[i++];
+      speakingDur += l.text.length / 14;
+      const u = new SpeechSynthesisUtterance(l.text);
+      if (l.who === 'Myles') { if (male) u.voice = male; u.pitch = 0.75; u.rate = 1.0; }
+      else { if (female) u.voice = female; u.pitch = 1.35; u.rate = 0.98; }
+      u.onend = next; u.onerror = next;
+      speechSynthesis.speak(u);
+    };
+    next();
+  });
+}
+
+async function speakLines(lines, seq, tBrain) {
+  if (!lines.length || seq !== turnSeq) return;
+  setStatus('They are talking… tap the orb to cut in.');
+  speaking = true; orb.classList.add('speaking');
+  speakingLines = lines; speakingStart = performance.now(); speakingDur = 0;
+  const t1 = performance.now();
+  const chosen = pickVoiceEngine();
+  let usedLabel = 'device';
+
+  try {
+    if (chosen === 'gemini') {
+      await geminiSpeak(lines);
+      usedLabel = 'Gemini (' + ($('geminiTtsModel').value === 'gemini-3.8-flash-lite-tts' ? 'lite' : 'flash') + ')';
+    } else if (chosen === 'fish') {
+      const ok = await fishSpeak(lines);
+      usedLabel = ok ? 'Fish' : 'device';
+      if (!ok && seq === turnSeq) await deviceSpeak(lines);
+    } else if (chosen === 'cartesia') {
+      const ok = await cartesiaSpeak(lines);
+      usedLabel = ok ? 'Cartesia' : 'device';
+      if (!ok && seq === turnSeq) await deviceSpeak(lines);
+    } else {
+      await deviceSpeak(lines);
+      usedLabel = 'device';
+    }
+    latencyEl.textContent = 'Brain ' + tBrain + 's · voices ' + ((performance.now() - t1) / 1000).toFixed(1) + 's · ' + usedLabel;
+  } catch (e) {
+    // Show Gemini error honestly instead of silently dropping to robot voices
+    if (chosen === 'gemini') {
+      err.textContent = 'Gemini voices failed: ' + e.message;
+      latencyEl.textContent = 'Brain ' + tBrain + 's · Gemini failed';
+    } else {
+      err.textContent = chosen + ' voices failed (' + e.message + '). Falling back to device voices.';
+      if (seq === turnSeq) {
+        await deviceSpeak(lines);
+        latencyEl.textContent = 'Brain ' + tBrain + 's · voices ' + ((performance.now() - t1) / 1000).toFixed(1) + 's · device (fallback)';
+      }
+    }
+  }
+
+  speaking = false; speakingLines = null; orb.classList.remove('speaking');
+  if (seq === turnSeq) {
+    const mode = $('turnMode').value;
+    if (mode === 'manual') setStatus('Pick who speaks next, or type/talk again.');
+    else setStatus(voiceMode ? 'Your turn, guest.' : 'Tap the orb and talk. You are the guest.');
+    if (voiceMode && mode !== 'manual') startListening();
+  }
+}
+
+async function runSingleManualHost(who) {
+  const seq = ++turnSeq;
+  err.textContent = '';
+  turnStartIdx = transcript.length;
+  setStatus(who + ' is thinking…');
+  const t0 = performance.now();
+  try {
+    const isFirst = transcript.filter(t => t.who !== 'Guest').length === 0;
+    const text = await askHost(who, isFirst);
+    if (seq !== turnSeq) return;
+    const tBrain = ((performance.now() - t0) / 1000).toFixed(1);
+    const line = { who, text };
+    transcript.push(line);
+    addMsg(who === 'Myles' ? 'myles' : 'her', who.toUpperCase(), text);
+    await speakLines([line], seq, tBrain);
+  } catch (e) {
+    err.textContent = e.message;
+    setStatus('Error — check Settings below.');
+  }
+}
+
+async function ask(userText) {
+  if (/^(stop|end)( (the )?(conversation|show|episode|recording))?[.!]?$/i.test(userText.trim())) {
+    stopTalking(true); voiceMode = false; setStatus('Stopped. Tap the orb to resume.'); return;
+  }
+  if (wasCut) { userText = '[The guest cut in here.] ' + userText; wasCut = false; }
+
+  const seq = ++turnSeq;
+  err.textContent = '';
+  transcript.push({ who: 'Guest', text: userText });
+  addMsg('guest', 'GUEST', userText);
+
+  const mode = $('turnMode').value;
+  if (mode === 'manual') {
+    setStatus('Message added. Tap GaspiracyAI or Myles to speak next.');
+    return;
+  }
+
+  turnStartIdx = transcript.length;
+  setStatus('The hosts are thinking…');
+  const t0 = performance.now();
+  const isOOC = /^\(\(.*\)\)$/.test(userText.trim()) || /^OOC:/i.test(userText.trim());
+  const isShowStart = transcript.filter(t => t.who !== 'Guest').length === 0;
+
+  try {
+    let lines = [];
+    if (mode === 'legacy') {
+      const reply = await brainLegacy(userText);
+      if (seq !== turnSeq) return;
+      lines = parseLines(reply);
+      lines.forEach(l => transcript.push(l));
+    } else if (isOOC) {
+      const text = await askHost('GaspiracyAI', false);
+      if (seq !== turnSeq) return;
+      lines = [{ who: 'GaspiracyAI', text }];
+      transcript.push(lines[0]);
+    } else {
+      const count = Math.max(1, Math.min(4, parseInt($('autoTurns').value, 10) || 2));
+      let nextWho = $('firstSpeaker').value;
+      if (nextWho === 'alternate') {
+        nextWho = altNext;
+        altNext = altNext === 'her' ? 'myles' : 'her';
+      }
+      let current = nextWho === 'myles' ? 'Myles' : 'GaspiracyAI';
+      for (let i = 0; i < count; i++) {
+        setStatus(current + ' is thinking…');
+        const text = await askHost(current, isShowStart && i === 0);
+        if (seq !== turnSeq) return;
+        const line = { who: current, text };
+        transcript.push(line);
+        lines.push(line);
+        current = current === 'GaspiracyAI' ? 'Myles' : 'GaspiracyAI';
+      }
+    }
+
+    const tBrain = ((performance.now() - t0) / 1000).toFixed(1);
+    lines.forEach(l => addMsg(l.who === 'Myles' ? 'myles' : 'her', l.who.toUpperCase(), l.text));
+    await speakLines(lines, seq, tBrain);
+  } catch (e) {
+    err.textContent = e.message;
+    speaking = false; speakingLines = null; orb.classList.remove('speaking');
+    setStatus('Error — check Settings below.');
+  }
+}
+
+// --- Mic & SpeechRecognition ---
+let lastRecError = 'none yet';
+function diag() {
+  const inFrame = window.self !== window.top;
+  $('diag').textContent = 'protocol: ' + location.protocol + ' · host: ' + (location.host || '(none)') +
+    ' · in frame: ' + inFrame + ' · secure context: ' + window.isSecureContext +
+    ' · speech recognition: ' + ((window.SpeechRecognition || window.webkitSpeechRecognition) ? 'available' : 'NOT available') +
+    ' · last mic error: ' + lastRecError;
+}
 diag();
-function startListening(){
-  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-  if(!SR){ lastRecError='no SpeechRecognition in this browser'; diag(); err.textContent='This browser has no speech recognition. Type below instead, the hosts will still reply and speak. Chrome has it.'; voiceMode=false; return; }
-  if(listening||speaking) return;
-  rec=new SR(); rec.lang='en-CA'; rec.interimResults=true; rec.continuous=true; rec.maxAlternatives=1;
-  let heard='', silenceTimer=null, sent=false;
-  const finish=window.finishListening=()=>{ if(sent) return; sent=true; clearTimeout(silenceTimer);
-    try{ rec.stop(); }catch(e){}
-    listening=false; orb.classList.remove('listening');
-    const t=heard.trim(); if(t) ask(t); else setStatus('Heard nothing. Tap the orb and talk.'); };
-  rec.onresult=e=>{ let interim='';
-    for(let i=e.resultIndex;i<e.results.length;i++){
-      if(e.results[i].isFinal) heard+=e.results[i][0].transcript+' ';
-      else interim+=e.results[i][0].transcript; }
-    setStatus('Listening… '+(heard+interim).trim());
-    clearTimeout(silenceTimer); silenceTimer=setTimeout(finish,3500); };
-  rec.onend=()=>{ if(!sent && heard.trim()) finish();
-    else if(!sent){ listening=false; orb.classList.remove('listening'); } };
-  rec.onerror=e=>{ listening=false; orb.classList.remove('listening'); lastRecError=e.error; diag();
-    if(['not-allowed','service-not-allowed','audio-capture','language-not-supported'].includes(e.error)){
-      voiceMode=false;
-      err.textContent='Microphone error: '+e.error+'. Voice input stopped (no retry loop). The text box below still works and the hosts will still reply and speak. If Chrome shows the mic as allowed, the page context is the problem: open this page directly over https, not inside a preview frame or from a downloaded file.';
+
+function startListening() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    lastRecError = 'no SpeechRecognition in this browser'; diag();
+    err.textContent = 'This browser has no speech recognition. Type below instead, the hosts will still reply and speak. Chrome has it.';
+    voiceMode = false; return;
+  }
+  if (listening || speaking) return;
+  rec = new SR(); rec.lang = 'en-CA'; rec.interimResults = true; rec.continuous = true; rec.maxAlternatives = 1;
+  let heard = '', silenceTimer = null, sent = false;
+  const finish = window.finishListening = () => {
+    if (sent) return; sent = true; clearTimeout(silenceTimer);
+    try { rec.stop(); } catch (e) {}
+    listening = false; orb.classList.remove('listening');
+    const t = heard.trim(); if (t) ask(t); else setStatus('Heard nothing. Tap the orb and talk.');
+  };
+  rec.onresult = e => {
+    let interim = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      if (e.results[i].isFinal) heard += e.results[i][0].transcript + ' ';
+      else interim += e.results[i][0].transcript;
+    }
+    setStatus('Listening… ' + (heard + interim).trim());
+    clearTimeout(silenceTimer); silenceTimer = setTimeout(finish, 3500);
+  };
+  rec.onend = () => {
+    if (!sent && heard.trim()) finish();
+    else if (!sent) { listening = false; orb.classList.remove('listening'); }
+  };
+  rec.onerror = e => {
+    listening = false; orb.classList.remove('listening'); lastRecError = e.error; diag();
+    if (['not-allowed', 'service-not-allowed', 'audio-capture', 'language-not-supported'].includes(e.error)) {
+      voiceMode = false;
+      err.textContent = 'Microphone error: ' + e.error + '. Voice input stopped (no retry loop). The text box below still works and the hosts will still reply and speak. If Chrome shows the mic as allowed, open this page directly over https, not inside a preview frame or local file.';
       setStatus('Mic unavailable. Type below, guest.');
-    } else if(e.error==='no-speech'){ setStatus('Heard nothing. Tap the orb and talk.'); }
-    else { err.textContent='Speech recognition error: '+e.error; } };
-  listening=true; orb.classList.add('listening'); setStatus('Listening, guest… take your time, tap orb when done.');
-  try{ rec.start(); }catch(e){}
+    } else if (e.error === 'no-speech') {
+      setStatus('Heard nothing. Tap the orb and talk.');
+    } else {
+      err.textContent = 'Speech recognition error: ' + e.error;
+    }
+  };
+  listening = true; orb.classList.add('listening');
+  setStatus('Listening, guest… take your time, tap orb when done.');
+  try { rec.start(); } catch (e) {}
 }
-orb.addEventListener('click',()=>{
-  if(listening && window.finishListening){ window.finishListening(); return; }
-  if(speaking){ stopTalking(); voiceMode=true; setTimeout(startListening,150); return; }
-  voiceMode=true; startListening();
+
+orb.addEventListener('click', () => {
+  if (listening && window.finishListening) { window.finishListening(); return; }
+  if (speaking) { stopTalking(); voiceMode = true; setTimeout(startListening, 150); return; }
+  voiceMode = true; startListening();
 });
-function noteCut(){
-  if(!speakingLines||!history.length) return;
-  const total=speakingLines.reduce((n,l)=>n+l.text.length,0);
-  const estDur=speakingDur>0?speakingDur:total/14;
-  let n=Math.floor(Math.min(1,(performance.now()-speakingStart)/1000/estDur)*total);
-  const kept=[];
-  for(const l of speakingLines){ if(n<=0) break;
-    kept.push(l.who+': '+(n>=l.text.length?l.text:l.text.slice(0,n).replace(/\s+\S*$/,'')+'...'));
-    n-=l.text.length; }
-  for(let i=history.length-1;i>=0;i--) if(history[i].role==='assistant'){ history[i].content=kept.join('\n')||'GaspiracyAI: ...'; break; }
-  wasCut=true; speakingLines=null;
+
+function noteCut() {
+  if (!speakingLines || !transcript.length) return;
+  const total = speakingLines.reduce((n, l) => n + l.text.length, 0);
+  const estDur = speakingDur > 0 ? speakingDur : total / 14;
+  let n = Math.floor(Math.min(1, (performance.now() - speakingStart) / 1000 / estDur) * total);
+  const kept = [];
+  for (const l of speakingLines) {
+    if (n <= 0) break;
+    kept.push({
+      who: l.who,
+      text: n >= l.text.length ? l.text : l.text.slice(0, n).replace(/\s+\S*$/, '') + '...'
+    });
+    n -= l.text.length;
+  }
+  transcript.splice(turnStartIdx, transcript.length - turnStartIdx, ...(kept.length ? kept : [{ who: 'GaspiracyAI', text: '...' }]));
+  wasCut = true; speakingLines = null;
 }
-function stopTalking(silent){ noteCut(); turnSeq++; speechSynthesis.cancel();
-  if(currentAudio){ currentAudio.pause(); currentAudio.removeAttribute('src'); currentAudio.load(); currentAudio=null; }
-  if(stopCurrent){ const f=stopCurrent; stopCurrent=null; f(); }
-  speaking=false; orb.classList.remove('speaking'); if(!silent) setStatus('Cut in. Listening, guest…'); }
-$('stop').addEventListener('click',()=>{ stopTalking(true); voiceMode=false; setStatus('Stopped. Tap the orb to resume.'); });
-$('record').addEventListener('click',async()=>{
-  const btn=$('record');
-  if(mediaRec&&mediaRec.state==='recording'){ mediaRec.stop(); return; }
-  try{
-    recCtx=recCtx||new (window.AudioContext||window.webkitAudioContext)();
+
+function stopTalking(silent) {
+  noteCut(); turnSeq++; speechSynthesis.cancel();
+  if (currentAudio) { currentAudio.pause(); currentAudio.removeAttribute('src'); currentAudio.load(); currentAudio = null; }
+  if (stopCurrent) { const f = stopCurrent; stopCurrent = null; f(); }
+  speaking = false; orb.classList.remove('speaking');
+  if (!silent) setStatus('Cut in. Listening, guest…');
+}
+
+$('stop').addEventListener('click', () => { stopTalking(true); voiceMode = false; setStatus('Stopped. Tap the orb to resume.'); });
+$('speakHer').addEventListener('click', () => runSingleManualHost('GaspiracyAI'));
+$('speakMyles').addEventListener('click', () => runSingleManualHost('Myles'));
+
+$('record').addEventListener('click', async () => {
+  const btn = $('record');
+  if (mediaRec && mediaRec.state === 'recording') { mediaRec.stop(); return; }
+  try {
+    recCtx = recCtx || new (window.AudioContext || window.webkitAudioContext)();
     await recCtx.resume();
-    recDest=recCtx.createMediaStreamDestination();
-    if($('recMode').value!=='hosts'){
-      recStream=await navigator.mediaDevices.getUserMedia({audio:true});
+    recDest = recCtx.createMediaStreamDestination();
+    if ($('recMode').value !== 'hosts') {
+      recStream = await navigator.mediaDevices.getUserMedia({ audio: true });
       recCtx.createMediaStreamSource(recStream).connect(recDest);
     }
-    recChunks=[]; mediaRec=new MediaRecorder(recDest.stream);
-    mediaRec.ondataavailable=e=>{ if(e.data.size) recChunks.push(e.data); };
-    mediaRec.onstop=()=>{
-      if(recStream) recStream.getTracks().forEach(t=>t.stop());
-      const blob=new Blob(recChunks,{type:mediaRec.mimeType||'audio/webm'});
-      const url=URL.createObjectURL(blob);
-      const name='two-hosts-call-'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')+'.webm';
-      $('recLink').innerHTML='<a href="'+url+'" download="'+name+'" style="color:#e8c766">Download recording ('+(blob.size/1048576).toFixed(1)+' MB)</a>';
-      btn.textContent='● Record'; setStatus('Recording saved. Tap the download link below.');
+    recChunks = []; mediaRec = new MediaRecorder(recDest.stream);
+    mediaRec.ondataavailable = e => { if (e.data.size) recChunks.push(e.data); };
+    mediaRec.onstop = () => {
+      if (recStream) recStream.getTracks().forEach(t => t.stop());
+      const blob = new Blob(recChunks, { type: mediaRec.mimeType || 'audio/webm' });
+      const url = URL.createObjectURL(blob);
+      const name = 'two-hosts-call-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.webm';
+      $('recLink').innerHTML = '<a href="' + url + '" download="' + name + '" style="color:#e8c766">Download recording (' + (blob.size / 1048576).toFixed(1) + ' MB)</a>';
+      btn.textContent = '● Record'; setStatus('Recording saved. Tap the download link below.');
     };
-    mediaRec.start(); btn.textContent='■ Stop rec';
-    setStatus('Recording ('+$('recMode').value+')… Tap Stop rec to finish.');
-  }catch(e){ err.textContent='Recording failed: '+e.message; }
+    mediaRec.start(); btn.textContent = '■ Stop rec';
+    setStatus('Recording (' + $('recMode').value + ')… Tap Stop rec to finish.');
+  } catch (e) { err.textContent = 'Recording failed: ' + e.message; }
 });
-$('send').addEventListener('click',()=>{ const t=textIn.value.trim(); if(t){ textIn.value=''; ask(t);} });
-textIn.addEventListener('keydown',e=>{ if(e.key==='Enter') $('send').click(); });
-if(speechSynthesis.onvoiceschanged!==undefined) speechSynthesis.onvoiceschanged=()=>{};
+
+$('send').addEventListener('click', () => { const t = textIn.value.trim(); if (t) { textIn.value = ''; ask(t); } });
+textIn.addEventListener('keydown', e => { if (e.key === 'Enter') $('send').click(); });
+if (speechSynthesis.onvoiceschanged !== undefined) speechSynthesis.onvoiceschanged = () => {};
 </script>
 </body>
 </html>
