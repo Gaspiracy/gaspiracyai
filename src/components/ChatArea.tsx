@@ -56,6 +56,9 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
   const [activeVoiceMsgId, setActiveVoiceMsgId] = useState<string | null>(null);
   const [micPermissionError, setMicPermissionError] = useState<string | null>(null);
   const [showAbout, setShowAbout] = useState(false);
+  const [showDebug, setShowDebug] = useState(false);
+  const [debugText, setDebugText] = useState('');
+  const [debugCopied, setDebugCopied] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -79,6 +82,8 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
   // Handle natural speech interruption (Barge-In)
   const handleNaturalInterruption = useCallback(() => {
     console.log('Natural interruption triggered: user started speaking');
+    // Interrupt must never leave the utterance guard stuck up.
+    voiceManager.resetProcessingUtterance('user interrupt');
     onStopSpeaking();
     audioManager.stop();
     setLiveTranscript('');
@@ -95,7 +100,16 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
       onUtteranceComplete: async (spokenText) => {
         setLiveTranscript('');
         onVoiceStatusChange('thinking');
-        await onSendMessage(spokenText);
+        try {
+          await onSendMessage(spokenText);
+        } finally {
+          // Success, Groq/API error (413/429 included), or TTS
+          // failure: the utterance has settled either way, so the
+          // guard always comes down. (Previously it only reset when
+          // startListening next ran, which never happens if the send
+          // throws before isLoading flips.)
+          voiceManager.resetProcessingUtterance('utterance settled');
+        }
       },
       onMicLevel: (lvl) => {
         setMicLevel(lvl);
@@ -170,6 +184,22 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
       }
     }
   }, [voiceMode, voiceActivated, isMicEnabled, isSpeaking, isLoading]);
+
+  // Voice debug log: refresh the visible copy while the panel is open
+  useEffect(() => {
+    if (!showDebug) return;
+    setDebugText(voiceManager.getDebugLog());
+    const id = setInterval(() => setDebugText(voiceManager.getDebugLog()), 500);
+    return () => clearInterval(id);
+  }, [showDebug]);
+
+  const handleCopyDebug = async () => {
+    try {
+      await navigator.clipboard.writeText(voiceManager.getDebugLog());
+      setDebugCopied(true);
+      setTimeout(() => setDebugCopied(false), 2000);
+    } catch (e) {}
+  };
 
   const handleManualMicRetry = async () => {
     setMicPermissionError(null);
@@ -561,6 +591,38 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
         {/* Input Bar at Bottom */}
         <div className="shrink-0 p-3 sm:p-5 bg-gradient-to-t from-black via-[#08080b] to-transparent">
           <div className="max-w-3xl mx-auto">
+            {showDebug && (
+              <div className="mb-2 rounded-2xl bg-zinc-950/95 border border-amber-500/30 shadow-2xl shadow-black/80 p-3">
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <span className="text-[10px] uppercase font-mono text-amber-400/80">
+                    Voice debug log
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleCopyDebug}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-amber-500 text-black font-semibold text-[11px] hover:bg-amber-400 transition-colors cursor-pointer"
+                    >
+                      {debugCopied ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                      {debugCopied ? 'Copied' : 'Copy log'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        voiceManager.clearDebugLog();
+                        setDebugText(voiceManager.getDebugLog());
+                      }}
+                      className="px-2 py-1 rounded-md bg-zinc-800 text-zinc-300 text-[11px] hover:bg-zinc-700 transition-colors cursor-pointer"
+                    >
+                      Clear
+                    </button>
+                  </div>
+                </div>
+                <pre className="max-h-48 overflow-y-auto whitespace-pre-wrap break-words text-[10px] leading-relaxed font-mono text-zinc-400 select-text">
+                  {debugText || 'No debug lines yet. Turn voice chat on and speak.'}
+                </pre>
+              </div>
+            )}
             <form
               onSubmit={handleSend}
               className="relative rounded-2xl bg-zinc-900/90 border border-amber-500/30 focus-within:border-amber-500 focus-within:ring-2 focus-within:ring-amber-500/20 transition-all duration-200 shadow-2xl shadow-black/80 flex flex-col"
@@ -615,13 +677,23 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                   <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
                   <span>Running on Spongepool 2.9 Murk · A proprietary model developed by Gaspiracy Media™</span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setShowAbout(true)}
-                  className="text-amber-400/80 hover:text-amber-300 transition-colors cursor-pointer shrink-0"
-                >
-                  About
-                </button>
+                <div className="flex items-center gap-3 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setShowDebug((v) => !v)}
+                    className="text-zinc-500 hover:text-amber-300 transition-colors cursor-pointer"
+                    title="Voice debug log"
+                  >
+                    Debug
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowAbout(true)}
+                    className="text-amber-400/80 hover:text-amber-300 transition-colors cursor-pointer"
+                  >
+                    About
+                  </button>
+                </div>
               </div>
             </form>
           </div>
